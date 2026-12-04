@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
 import "./globals.css";
 
 export const metadata = {
@@ -9,7 +11,13 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body>
+        <div className="app">
+          <Header />
+          <main className="contenu">{children}</main>
+          <Footer />
+        </div>
+      </body>
     </html>
   );
 }

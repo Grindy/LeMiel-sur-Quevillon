@@ -28,14 +28,14 @@ Aucun framework de tests n'est configuré.
 
 ## Architecture
 
-**Navigation entre pages côté client, pas par le routage de fichiers.** `src/app/page.tsx` est un composant `"use client"` qui contient `useState<Page>("accueil" | "produits" | "abeilles")`; il affiche `Header`, l'un des composants de section, puis `Footer`. Les dossiers `accueil/`, `produits/` et `abeilles/` contiennent des fichiers `page.tsx`, donc ils sont *aussi* accessibles comme de vraies routes (`/produits`, etc.), mais en utilisation normale ils sont importés et affichés comme composants dans la page racine. `Accueil` et `Header` reçoivent un callback `onNavigate`. Le type union `Page` est dupliqué dans `page.tsx`, `Header.tsx` et `accueil/page.tsx` — les mettre tous à jour lors de l'ajout d'une section.
+**Navigation par les routes de l'App Router.** Chaque section est une vraie route : `/` (`src/app/page.tsx`, accueil), `/produits` et `/abeilles`. `src/app/layout.tsx` affiche `Header`, `<main className="contenu">{children}</main>` et `Footer` autour de chaque page. La navigation se fait avec `<Link>` de `next/link`; `Header` (composant client) utilise `usePathname()` pour la classe `btn-nav-actif` et `aria-current="page"`. Les pages sont des Server Components (pas de `"use client"`) et exportent leur `metadata`. Pour ajouter une section : créer `src/app/<route>/page.tsx` et, au besoin, un `<Link>` dans `Header`.
 
 **Les données des produits sont codées en dur** sous forme de tableau dans `src/app/produits/page.tsx` (nom, prix, format, enStock, saison, annee, badge…); elles ne proviennent pas encore de la base de données.
 
 **Bouton d'accessibilité pour la taille du texte :** `Header` ajoute/retire la classe `texte-gros` sur `<html>`; `globals.css` agrandit les polices sous `html.texte-gros`.
 
 **Couche base de données (en cours) :**
-- `src/lib/prisma.ts` — `PrismaClient` singleton avec l'adaptateur `PrismaPg`, mis en cache sur `globalThis` hors production, marqué `import "server-only"` (ne l'importer que depuis des Server Components / server actions / route handlers, jamais depuis l'arborescence client de `page.tsx`).
+- `src/lib/prisma.ts` — `PrismaClient` singleton avec l'adaptateur `PrismaPg`, mis en cache sur `globalThis` hors production, marqué `import "server-only"` (ne l'importer que depuis des Server Components / server actions / route handlers, jamais depuis un composant `"use client"` comme `Header`).
 - `prisma.config.ts` — configuration Prisma 7 : lit `DATABASE_URL` depuis `.env` via `dotenv/config`; l'URL de la source de données est définie ici, pas dans `schema.prisma`.
 - `prisma/schema.prisma` contient le modèle de données (10 modèles, 6 énumérations, noms en français) décrit dans `docs/classes.md` et à la section 9 de `docs/cahier-des-charges.md`; il utilise le générateur `prisma-client-js` (`.gitignore` prévoit déjà `/src/generated/prisma` pour le nouveau générateur `prisma-client`). Toute modification du schéma doit être reportée dans ces deux documents.
 

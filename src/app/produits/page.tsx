@@ -1,6 +1,9 @@
-"use client";
-
+import type { Metadata } from "next";
 import Image from "next/image";
+
+export const metadata: Metadata = {
+  title: "Nos produits | Le-Miel-sur-Quévillon",
+};
 
 const produits = [
   {
