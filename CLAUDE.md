@@ -39,6 +39,10 @@ Aucun framework de tests n'est configuré.
 - `prisma.config.ts` — configuration Prisma 7 : lit `DATABASE_URL` depuis `.env` via `dotenv/config`; l'URL de la source de données est définie ici, pas dans `schema.prisma`.
 - `prisma/schema.prisma` contient le modèle de données (10 modèles, 6 énumérations, noms en français) décrit dans `docs/classes.md` et à la section 9 de `docs/cahier-des-charges.md`; il utilise le générateur `prisma-client-js` (`.gitignore` prévoit déjà `/src/generated/prisma` pour le nouveau générateur `prisma-client`). Toute modification du schéma doit être reportée dans ces deux documents.
 
+## Tableau de projet
+
+Les tâches sont des **issues GitHub** du dépôt, suivies dans le tableau GitHub Projects **LMSQ** : https://github.com/users/Grindy/projects/7 (statuts Backlog → Ready → In progress → In review → Done, champs Priority et Size). Pour lister, créer, modifier, faire progresser ou fermer une tâche, utiliser le skill `/tableau` (`.claude/skills/tableau/SKILL.md`), qui contient les identifiants du tableau et les commandes `gh`. Mettre `Closes #N` dans la description des PR.
+
 ## Journal d'utilisation de l'IA (obligatoire)
 
 Chaque session de travail avec une IA doit être consignée dans `docs/journal-ia.md`, **avant de terminer la tâche** (et avant tout commit qui inclut le travail de la session). Ajouter une ligne par demande significative au tableau du journal, avec les colonnes :
