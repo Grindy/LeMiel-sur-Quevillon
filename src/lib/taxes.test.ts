@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { arrondirFraction, calculerLigne, calculerTotaux, type LigneACalculer } from "@/lib/taxes";
+import {
+  anneeCivile,
+  arrondirFraction,
+  bornesAnneeCivile,
+  calculerLigne,
+  calculerTotaux,
+  doitPercevoirTaxes,
+  lireSeuilTaxes,
+  SEUIL_TAXES_PAR_DEFAUT_EN_CENTS,
+  type LigneACalculer,
+} from "@/lib/taxes";
 
 // Exemples du cahier des charges (section 3.3 et maquette du panier, 11.3)
 const bonbons: LigneACalculer = { prixUnitaireEnCents: 800, quantite: 1, statutTaxe: "TAXABLE" };
@@ -152,5 +162,68 @@ describe("entrées invalides", () => {
 
   it.each([-1, 101, 12.5])("refuse un pourcentage de rabais de %d", (pourcentageRabais) => {
     expect(() => calculerLigne(bonbons, { pourcentageRabais })).toThrow(RangeError);
+  });
+});
+
+describe("seuil de 30 000 $ (US-17, RM-17)", () => {
+  const SEUIL = 3_000_000;
+
+  it("10 000 $ vendus avant la commande → aucune taxe", () => {
+    expect(doitPercevoirTaxes({ ventesAnneeEnCents: 1_000_000, commandeEnCents: 920, seuilEnCents: SEUIL })).toBe(false);
+  });
+
+  it("30 000 $ vendus avant la commande → taxes calculées", () => {
+    expect(doitPercevoirTaxes({ ventesAnneeEnCents: 3_000_000, commandeEnCents: 800, seuilEnCents: SEUIL })).toBe(true);
+  });
+
+  it("29 999 $ vendus + une commande qui fait dépasser 30 000 $ → taxes calculées", () => {
+    expect(doitPercevoirTaxes({ ventesAnneeEnCents: 2_999_900, commandeEnCents: 2000, seuilEnCents: SEUIL })).toBe(true);
+  });
+
+  it("total pile à 30 000,00 $ → pas de taxes; 30 000,01 $ → taxes", () => {
+    expect(doitPercevoirTaxes({ ventesAnneeEnCents: 2_999_000, commandeEnCents: 1000, seuilEnCents: SEUIL })).toBe(false);
+    expect(doitPercevoirTaxes({ ventesAnneeEnCents: 2_999_000, commandeEnCents: 1001, seuilEnCents: SEUIL })).toBe(true);
+  });
+
+  it("une fois le seuil dépassé, les taxes s'appliquent à toute la commande", () => {
+    const percevoirTaxes = doitPercevoirTaxes({ ventesAnneeEnCents: 2_999_900, commandeEnCents: 2800, seuilEnCents: SEUIL });
+    const { totaux } = calculerTotaux([bonbons, potDeMiel1kg], { percevoirTaxes });
+    expect(totaux.totalEnCents).toBe(2920);
+  });
+
+  it("sous le seuil, le récapitulatif affiche 0,00 $ de taxes peu importe le statut taxable", () => {
+    const percevoirTaxes = doitPercevoirTaxes({ ventesAnneeEnCents: 1_000_000, commandeEnCents: 2800, seuilEnCents: SEUIL });
+    const { totaux } = calculerTotaux([bonbons, potDeMiel1kg], { percevoirTaxes });
+    expect(totaux.tpsEnCents).toBe(0);
+    expect(totaux.tvqEnCents).toBe(0);
+    expect(totaux.totalEnCents).toBe(2800);
+  });
+});
+
+describe("lireSeuilTaxes (SEUIL_TAXES_CENTS)", () => {
+  it("vaut 30 000 $ si la variable est absente ou vide", () => {
+    expect(lireSeuilTaxes(undefined)).toBe(SEUIL_TAXES_PAR_DEFAUT_EN_CENTS);
+    expect(lireSeuilTaxes("")).toBe(3_000_000);
+  });
+
+  it("lit une valeur en cents", () => {
+    expect(lireSeuilTaxes("500000")).toBe(500_000);
+  });
+
+  it.each(["30000.50", "-1", "trente mille"])("refuse « %s »", (valeur) => {
+    expect(() => lireSeuilTaxes(valeur)).toThrow(RangeError);
+  });
+});
+
+describe("année civile à l'heure du Québec", () => {
+  it("commence le 1er janvier à minuit HNE (5 h UTC) et finit le 1er janvier suivant", () => {
+    const { debut, fin } = bornesAnneeCivile(2026);
+    expect(debut.toISOString()).toBe("2026-01-01T05:00:00.000Z");
+    expect(fin.toISOString()).toBe("2027-01-01T05:00:00.000Z");
+  });
+
+  it("le 31 décembre à 23 h 30 au Québec fait encore partie de l'année", () => {
+    expect(anneeCivile(new Date("2026-12-31T23:30:00-05:00"))).toBe(2026);
+    expect(anneeCivile(new Date("2027-01-01T00:00:00-05:00"))).toBe(2027);
   });
 });
