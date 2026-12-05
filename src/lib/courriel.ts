@@ -13,7 +13,7 @@ import "server-only";
 
 import { Resend } from "resend";
 
-export const EXPEDITEUR_DEMO = "Le-Miel-sur-Quévillon <onboarding@resend.dev>";
+export const EXPEDITEUR_DEMO = "LeMiel-sur-Quévillon <onboarding@resend.dev>";
 
 export type Courriel = {
   a: string | string[];
