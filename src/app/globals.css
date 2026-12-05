@@ -25,8 +25,7 @@
   transform: scale(1.1);
 }
 
-.accueil,
-.entete-contenu {
+.accueil {
   max-width: var(--largeur-colonne);
 }
 
@@ -52,8 +51,17 @@ html.texte-gros {
   display: flex;
   align-items: center;
   gap: 1rem;
+  /* Plus large que la colonne de contenu pour que les 4 boutons tiennent sur une ligne */
+  max-width: 64rem;
   margin: 0 auto;
   padding: 0.75rem 1rem;
+}
+
+/* Titre au-dessus des boutons, à droite du logo */
+.entete-centre {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .entete-gauche {
@@ -68,10 +76,66 @@ html.texte-gros {
   color: var(--color-encre);
 }
 
+/* Même espace entre tous les éléments de la ligne : boutons, panier et A+/A- */
+.entete-boutons,
 .entete-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+/* Les 4 boutons du menu ont tous la même taille */
+.btn-entete {
+  justify-content: center;
+  width: 10.5rem;
+  height: 2.75rem;
+  padding: 0 0.5rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+/* Icônes des boutons du menu */
+.icone-nav {
+  flex-shrink: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: currentColor; /* même couleur que le texte du bouton */
+}
+
+/* L'étoile des Amis du Rûcher reste jaune, comme sur la maquette */
+.icone-etoile {
+  fill: var(--color-miel);
+  stroke: var(--color-encre);
+  stroke-width: 24px;
+}
+
+/* Panier : icône seule, à droite de « Mon compte » */
+.btn-panier {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.025rem; /* 10 % plus gros que les 2.75rem des boutons */
+  height: 3.025rem;
+  border-radius: 50%;
+  color: var(--color-encre);
+}
+
+.btn-panier:hover {
+  transform: scale(1.1);
+  color: var(--color-miel);
+}
+
+.btn-panier-actif,
+.btn-panier-actif:hover {
+  background-color: var(--color-encre);
+  color: var(--color-miel);
+}
+
+.icone-panier {
+  width: 2.09rem; /* 1.9rem + 10 % */
+  height: 2.09rem;
+  fill: currentColor;
 }
 
 /* Boutons de navigation */
@@ -98,32 +162,73 @@ html.texte-gros {
   color: var(--color-miel);
 }
 
-/* Bouton A+ / A- (rond) */
+/* Bouton A+ / A- (rond), même hauteur que les boutons du menu */
 .btn-taille {
+  flex-shrink: 0;
   width: 2.75rem;
   height: 2.75rem;
-  border: 3px solid var(--color-encre);
+  border: none;
   border-radius: 50%;
   background-color: var(--color-brule);
   color: var(--color-encre);
   font-weight: 800;
   cursor: pointer;
-  margin-left: auto;
 }
 
 .btn-taille:hover {
   background-color: var(--color-miel);
 }
 
+/* Transition douce au survol de tous les boutons du header et du footer */
+.entete-logo,
+.btn-nav,
+.btn-panier,
+.btn-taille,
+.pied-contact {
+  transition:
+    transform 0.2s ease-in-out,
+    color 0.2s ease-in-out,
+    background-color 0.2s ease-in-out;
+}
+
 /* Footer */
 
 .pied {
+  /* 3 colonnes : vide | copyright centré | « Nous contacter » à droite */
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
   padding: 0.5rem 1rem;
   background-color: var(--color-ambre);
   /* Bande noire au-dessus du footer (4px), comme celle du header */
   border-top: 4px solid var(--color-encre);
-  text-align: center;
   color: var(--color-encre);
+}
+
+.pied-copyright {
+  grid-column: 2;
+  text-align: center;
+}
+
+.pied-contact {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: bold;
+}
+
+/* Texte et icône (fill: currentColor) passent au jaune miel au survol */
+.pied-contact:hover {
+  color: var(--color-miel);
+}
+
+.icone-courriel {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: currentColor;
 }
 
 /* Le conteneur qui contient Header + contenu + Footer */
