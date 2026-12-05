@@ -23,7 +23,8 @@ Aucun framework de tests n'est configuré.
 
 - Next.js 16 (App Router) avec React 19 et le React Compiler activé (`reactCompiler: true` dans `next.config.ts`) — éviter la mémoïsation manuelle avec `useMemo`/`useCallback`.
 - Tailwind CSS v4 via `@tailwindcss/postcss`. Les couleurs de la marque sont définies dans `@theme` dans `src/app/globals.css` (`miel`, `ambre`, `brule`, `encre`, `aile`), mais la majorité du style est écrite à la main sous forme de classes CSS sémantiques dans `globals.css` plutôt qu'avec des utilitaires Tailwind.
-- Prisma 7 + PostgreSQL via `@prisma/adapter-pg` (`PrismaPg`). `bcrypt` est installé pour l'authentification à venir.
+- Prisma 7 + PostgreSQL via `@prisma/adapter-pg` (`PrismaPg`).
+- Authentification Clerk (`@clerk/nextjs` 7, traduction `@clerk/localizations`). Aucun mot de passe stocké chez nous (ENF-03).
 - Alias de chemin `@/*` → `src/*`.
 
 ## Architecture
@@ -33,7 +34,15 @@ Aucun framework de tests n'est configuré.
 **Données de démonstration, pas encore de BD ni de Stripe.** Les pages ne lisent jamais Prisma directement :
 - `src/lib/services/*` (`server-only`) — fonctions de lecture (`listerProduitsCatalogue`, `obtenirPanier`, `calculerRecapitulatif`, `listerAdresses`, `listerCommandes`…) qui renvoient pour l'instant `src/lib/services/donnees-demo.ts`, typé avec les types Prisma (montants en cents). La branche CRUD remplacera le corps de ces fonctions, puis supprimera `donnees-demo.ts`.
 - `src/lib/actions/*` (`"use server"`) — server actions des formulaires et boutons, **vides** : elles renvoient `ACTION_A_VENIR` (`src/lib/actions/etat.ts`), affiché par le composant `Formulaire` (`useActionState`).
-- `src/lib/session.ts` — session **simulée** : `obtenirSession()` renvoie `null` (invité) ou `{ utilisateur, estAbonne, estAdmin }` selon la constante `ETAT_DEMO` ou la variable d'environnement `LMSQ_ETAT_DEMO` (`invite`, `client`, `abonne`, `admin`). Clerk (#38) remplacera seulement ce fichier. Le `layout` passe `connecte` au `Header` (« Mon compte » → `/compte` ou `/connexion`) et `estAdmin` au `Footer` (bouton « Administrer »).
+- `src/lib/session.ts` — `obtenirSession()` renvoie `null` (invité) ou `{ utilisateur, estAbonne, estAdmin }` à partir de la session **Clerk**; `exigerAdministrateur()` envoie un invité à `/connexion` et un client à l'accueil. Le `layout` passe `connecte` au `Header` (« Mon compte » → `/compte` ou `/connexion`) et `estAdmin` au `Footer` (bouton « Administrer »).
+- **Mode démo (développement seulement)** : `LMSQ_ETAT_DEMO=invite|client|abonne|admin` remplace la session Clerk par un utilisateur de `donnees-demo.ts` (`src/lib/mode-demo.ts`), pour voir les états remplis et `/admin` tant que les services ne lisent pas la base. Ignoré en production.
+
+**Authentification Clerk :**
+- `src/proxy.ts` (convention Next 16, anciennement `middleware.ts`) : `clerkMiddleware()` seulement. Comme le recommande Clerk, l'accès n'est pas vérifié selon l'adresse : **chaque page et chaque action vérifie la session côté serveur** (`obtenirSession()`, `exigerAdministrateur()`). `/panier` reste visible aux invités.
+- `src/app/layout.tsx` : `<ClerkProvider>` en français et aux couleurs du site (`src/lib/apparence-clerk.ts`).
+- `/connexion/[[...connexion]]` et `/inscription/[[...inscription]]` : composants `<SignIn/>` et `<SignUp/>` de Clerk (routes attrape-tout pour les étapes de Clerk). « Me déconnecter » est dans `/compte`.
+- `src/lib/utilisateur.ts` : `utilisateurCourant()` lit la fiche `Utilisateur` par `clerkId` et la crée si elle n'existe pas encore (secours au webhook, ex. en local).
+- `src/app/api/webhooks/clerk/route.ts` : webhook signé (`user.created`, `user.updated`) → `synchroniserUtilisateur()` (`src/lib/services/utilisateurs.ts`), qui ne crée qu'une fiche par compte et lie une fiche existante sans `clerkId` ayant le même courriel.
 - Les boutons Stripe (« Payer ma commande », « Je m'abonne! », « Gérer mon abonnement ») n'ont pas d'action. Les popups de retour de paiement s'affichent sur `/panier?paiement=succes|abandon|refus`.
 - Composants partagés dans `src/app/components/` : `Banniere`, `Formulaire`, `BoiteMessages`, `SelecteurQuantite`, `Popup`, `ChampsAdresse`, `AjoutPanier`.
 
@@ -88,4 +97,8 @@ Règles :
 
 ## Environnement
 
-`.env` (ignoré par git) doit définir `DATABASE_URL` (chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`).
+`.env` (ignoré par git) doit définir :
+- `DATABASE_URL` : chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`.
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` et `CLERK_SECRET_KEY` : clés de l'application Clerk (Configure → API keys). Obligatoires : le site ne démarre pas sans elles. Les clés de développement se partagent en privé dans l'équipe, jamais dans Git.
+- `CLERK_WEBHOOK_SIGNING_SECRET` : secret du webhook de Clerk (Configure → Webhooks), quand le webhook est configuré (déploiement).
+- `LMSQ_ETAT_DEMO` (facultatif, développement) : voir le mode démo.
