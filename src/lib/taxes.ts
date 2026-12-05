@@ -101,3 +101,48 @@ function verifierEntierPositif(valeur: number, nom: string) {
     throw new RangeError(`${nom} doit être un entier positif ou nul (reçu : ${valeur})`);
   }
 }
+
+// ─── Seuil de 30 000 $ (RM-17, US-17) ────────────────────────────────────────
+// Simplification retenue pour le projet : ventes de l'année civile (1er janvier au 31 décembre),
+// sans les paiements d'abonnement pour l'instant (#111). La vraie règle fiscale (trimestres civils,
+// inscription aux fichiers de la TPS/TVQ) dépasse la portée du cours.
+
+export const SEUIL_TAXES_PAR_DEFAUT_EN_CENTS = 3_000_000; // 30 000 $
+
+// Seuil lu dans SEUIL_TAXES_CENTS (RM-17); 30 000 $ si la variable est absente.
+export function lireSeuilTaxes(valeur: string | undefined = process.env.SEUIL_TAXES_CENTS): number {
+  if (valeur === undefined || valeur.trim() === "") return SEUIL_TAXES_PAR_DEFAUT_EN_CENTS;
+  const seuil = Number(valeur);
+  if (!Number.isInteger(seuil) || seuil < 0) {
+    throw new RangeError(`SEUIL_TAXES_CENTS doit être un entier positif en cents (reçu : « ${valeur} »)`);
+  }
+  return seuil;
+}
+
+// Les taxes sont perçues quand les ventes de l'année, commande en cours comprise, EXCÈDENT le seuil :
+// 30 000,00 $ → pas de taxes; 30 000,01 $ → taxes sur toute la commande en cours.
+// Les montants sont avant taxes et après rabais.
+export function doitPercevoirTaxes(params: {
+  ventesAnneeEnCents: number;
+  commandeEnCents: number;
+  seuilEnCents?: number;
+}): boolean {
+  const { ventesAnneeEnCents, commandeEnCents, seuilEnCents = lireSeuilTaxes() } = params;
+  return ventesAnneeEnCents + commandeEnCents > seuilEnCents;
+}
+
+// L'année civile est celle du Québec. Le 1er janvier est toujours à l'heure normale de l'Est
+// (UTC−5, pas d'heure avancée en hiver) : minuit à Lebel-sur-Quévillon = 5 h UTC.
+const DECALAGE_HNE_EN_MS = 5 * 60 * 60 * 1000;
+
+export function bornesAnneeCivile(annee: number): { debut: Date; fin: Date } {
+  return {
+    debut: new Date(Date.UTC(annee, 0, 1) + DECALAGE_HNE_EN_MS), // inclus
+    fin: new Date(Date.UTC(annee + 1, 0, 1) + DECALAGE_HNE_EN_MS), // exclu
+  };
+}
+
+// Année civile d'un moment donné, à l'heure du Québec (ex. 31 déc. 23 h 30 HNE → année en cours).
+export function anneeCivile(moment: Date): number {
+  return new Date(moment.getTime() - DECALAGE_HNE_EN_MS).getUTCFullYear();
+}

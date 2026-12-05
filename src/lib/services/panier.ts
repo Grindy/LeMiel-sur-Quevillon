@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Produit } from "@prisma/client";
-import { calculerTotaux } from "@/lib/taxes";
+import { calculerTotaux, type OptionsCalcul } from "@/lib/taxes";
 import { lignesPanierDemo, produitsDemo } from "./donnees-demo";
 
 export type LignePanier = { produit: Produit; quantite: number };
@@ -25,14 +25,17 @@ export async function obtenirPanier(utilisateurId: string | null): Promise<Ligne
 }
 
 // Récapitulatif du panier calculé par la fonction de src/lib/taxes.ts (RM-13, RM-16), côté serveur (RM-12).
-// Reste à brancher : le seuil de 30 000 $ (#89, RM-17) et le code promo du panier (#100, #101).
-export function calculerRecapitulatif(lignes: LignePanier[]): Recapitulatif {
+// Tant que le panier lit les données de démo, les taxes sont toujours affichées. Avec la BD (#56),
+// utiliser calculerTotauxAvecSeuil() de ./ventes pour appliquer le seuil de 30 000 $ (RM-17)
+// et le code promo du panier (#100, #101).
+export function calculerRecapitulatif(lignes: LignePanier[], options: OptionsCalcul = {}): Recapitulatif {
   const { totaux } = calculerTotaux(
     lignes.map(({ produit, quantite }) => ({
       prixUnitaireEnCents: produit.prixEnCents,
       quantite,
       statutTaxe: produit.statutTaxe,
     })),
+    options,
   );
 
   return {

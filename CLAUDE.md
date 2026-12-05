@@ -89,4 +89,4 @@ Règles :
 
 ## Environnement
 
-`.env` (ignoré par git) doit définir `DATABASE_URL` (chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`).
+`.env` (ignoré par git) doit définir `DATABASE_URL` (chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`). Facultatif : `SEUIL_TAXES_CENTS` (seuil de RM-17 en cents, 3000000 = 30 000 $ par défaut).
