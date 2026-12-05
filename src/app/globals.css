@@ -110,7 +110,7 @@ html.texte-gros {
   stroke-width: 24px;
 }
 
-/* Panier : icône seule, à droite de « Mon compte » */
+/* Panier : icône seule (aucun fond, même sur la page du panier), à droite de « Mon compte » */
 .btn-panier {
   display: flex;
   align-items: center;
@@ -123,12 +123,6 @@ html.texte-gros {
 
 .btn-panier:hover {
   transform: scale(1.1);
-  color: var(--color-miel);
-}
-
-.btn-panier-actif,
-.btn-panier-actif:hover {
-  background-color: var(--color-encre);
   color: var(--color-miel);
 }
 
@@ -206,9 +200,26 @@ html.texte-gros {
   color: var(--color-encre);
 }
 
-.pied-copyright {
+.pied-centre {
   grid-column: 2;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Bouton noir « Administrer » (visible seulement pour un administrateur) */
+.btn-administrer {
+  padding: 0.15rem 0.9rem;
+  border-radius: 2rem;
+  background-color: var(--color-encre);
+  color: var(--color-miel);
+  font-weight: bold;
+  font-size: 0.9rem;
+  transition: transform 0.2s ease-in-out;
+}
+
+.btn-administrer:hover {
+  transform: scale(1.1);
 }
 
 .pied-contact {
@@ -402,31 +413,6 @@ h2 {
   font-weight: bold;
 }
 
-/* ------ badge -------*/
-
-.badge {
-  position: absolute;
-  top: -0.75rem;
-  right: -0.75rem;
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  border: 2px solid var(--color-encre);
-  font-size: 0.85rem;
-  font-weight: bold;
-  color: var(--color-encre);
-}
-
-.badge-nouveau {
-  background-color: var(--color-miel);
-}
-
-.badge-urgent {
-  background-color: var(--color-brule);
-}
-
-.badge:hover {
-  transform: scale(1.1);
-}
 
 /*------- minijeu -----*/
 
@@ -511,4 +497,584 @@ h2 {
   font-size: 1.2rem;
   font-weight: bold;
   color: var(--color-encre);
+}
+
+/* ===================== Pages de l'application ===================== */
+
+.texte-centre {
+  text-align: center;
+}
+
+.petit-texte {
+  font-size: 0.85rem;
+}
+
+.titre-section {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-weight: bold;
+  color: var(--color-brule);
+}
+
+/* ---------- Boutons ---------- */
+
+/* Bouton orange des formulaires (Appliquer, S'inscrire, Créer le produit…) */
+.btn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 9rem;
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 2rem;
+  background-color: var(--color-brule);
+  color: var(--color-encre);
+  font-weight: bold;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease-in-out,
+    color 0.2s ease-in-out,
+    background-color 0.2s ease-in-out;
+}
+
+.btn-action:hover {
+  transform: scale(1.05);
+  color: var(--color-miel);
+}
+
+.btn-lien {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.btn-icone {
+  display: flex;
+  padding: 0.15rem;
+  border: none;
+  background: none;
+  color: #5b8fb9;
+  cursor: pointer;
+  transition: transform 0.2s ease-in-out;
+}
+
+.btn-icone:hover {
+  transform: scale(1.2);
+}
+
+.btn-icone-supprimer {
+  color: #c62828;
+}
+
+.rangee-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+}
+
+/* ---------- Formulaires ---------- */
+
+/* Bloc ambre arrondi qui contient les champs (maquettes) */
+.bloc-ambre {
+  padding: 1.25rem 1.5rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-ambre);
+  color: var(--color-encre);
+}
+
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: bold;
+}
+
+.champ input,
+.champ select,
+.champ textarea,
+.livraison select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cccccc;
+  border-radius: 0.25rem;
+  background-color: #eeeeee;
+  font-weight: normal;
+}
+
+.champ-en-ligne {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.case {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.case input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #2e7d32;
+}
+
+.formulaire-simple {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.formulaire-simple .btn-action {
+  align-self: flex-end;
+}
+
+/* Deux colonnes de champs (connexion, inscription, adresse) */
+.formulaire-grille,
+.champs-grille {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem 2rem;
+}
+
+.formulaire-envoyer {
+  grid-column: 2;
+  justify-self: center;
+  align-self: end;
+}
+
+.lien-croise {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.lien-croise a,
+.accueil-boite a:not([class]) {
+  color: var(--color-brule);
+  font-weight: bold;
+}
+
+/* Résultat d'une action (« Messages d'erreurs ici » des maquettes) */
+.boite-messages {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.25rem;
+  background-color: #e2e2e2;
+  text-align: center;
+}
+
+.boite-messages-ok {
+  background-color: #d7ecd9;
+}
+
+/* Titre + formulaire + lien (connexion, inscription, modification d'adresse).
+   Les encadrés pointillés des maquettes sont des annotations : aucune bordure ici. */
+.bloc-formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.carte-blanche {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background-color: white;
+}
+
+@media (max-width: 600px) {
+  .formulaire-grille,
+  .champs-grille {
+    grid-template-columns: 1fr;
+  }
+
+  .formulaire-envoyer {
+    grid-column: 1;
+  }
+}
+
+/* ---------- Tableaux ---------- */
+
+.tableau-defilant {
+  overflow-x: auto;
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tableau th,
+.tableau td {
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tableau th {
+  font-weight: bold;
+  border-bottom: 2px solid #cccccc;
+}
+
+.tableau .nombre {
+  text-align: right;
+}
+
+/* ---------- Catalogue ---------- */
+
+.carte-produit {
+  align-items: flex-start;
+}
+
+.badge-epuise {
+  position: absolute;
+  top: -0.75rem;
+  right: -0.75rem;
+  padding: 0.25rem 0.9rem;
+  border-radius: 9999px;
+  background-color: #e8411f;
+  color: white;
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+
+.photo-absente {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.ajout-panier {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+/* Bouton rond « +🛒 » */
+.btn-ajout-panier {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.6rem 0.9rem;
+  border: none;
+  border-radius: 1.25rem;
+  background-color: var(--color-miel);
+  color: var(--color-encre);
+  cursor: pointer;
+  transition: transform 0.2s ease-in-out;
+}
+
+.btn-ajout-panier:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.btn-ajout-panier:disabled {
+  background-color: #a8a8a8;
+  cursor: not-allowed;
+}
+
+.selecteur-quantite {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.selecteur-quantite button,
+.selecteur-quantite output {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  background-color: white;
+}
+
+.selecteur-quantite output {
+  min-width: 3rem;
+}
+
+.selecteur-quantite button {
+  border: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.selecteur-quantite button:disabled {
+  color: #a8a8a8;
+  cursor: not-allowed;
+}
+
+/* ---------- Panier ---------- */
+
+.encadre-attention {
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.encadre-attention-titre {
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #e8411f;
+}
+
+.panier-bas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.recapitulatif {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+
+.recapitulatif dd {
+  text-align: right;
+}
+
+.recapitulatif-total {
+  font-weight: bold;
+}
+
+.livraison {
+  display: grid;
+  /* La colonne des adresses prend la place restante; celle du paiement garde sa largeur */
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, auto);
+  gap: 1.5rem;
+}
+
+/* Carte « Ajouter une adresse » : sous l'adresse et le bouton Payer, sur toute la largeur */
+.livraison-ajout {
+  grid-column: 1 / -1;
+}
+
+.livraison-paiement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-payer {
+  padding: 1rem 1.75rem;
+  border: none;
+  border-radius: 2rem;
+  background-color: var(--color-aile);
+  color: var(--color-encre);
+  font-size: 1.25rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.2s ease-in-out;
+}
+
+.btn-payer:hover:not(:disabled) {
+  transform: scale(1.05);
+}
+
+.btn-payer:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Sections du panier : les encadrés pointillés de la maquette sont des annotations, pas des bordures */
+.connexion-requise {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .panier-bas,
+  .livraison {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Popups (retour de Stripe) ---------- */
+
+.popup-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.4);
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 22rem;
+  padding: 2rem;
+  border: 1.25rem solid var(--color-ambre);
+  border-radius: 0.75rem;
+  background-color: white;
+  text-align: center;
+}
+
+.popup-titre {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.25rem;
+}
+
+.popup-icone {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+}
+
+.popup-icone-succes {
+  color: #2e7d32;
+}
+
+.popup-icone-erreur {
+  color: #e8411f;
+}
+
+/* ---------- Amis du Rûcher ---------- */
+
+.rangee-centree {
+  margin-top: 0.5rem;
+}
+
+/* ---------- Mon compte ---------- */
+
+.cartes-adresses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  min-height: auto;
+}
+
+.carte-adresse {
+  min-height: 7rem;
+  justify-content: space-between;
+}
+
+.carte-adresse-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.bloc-abonne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bloc-abonne > div {
+  flex: 1 1 20rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* ---------- Administration ---------- */
+
+/* La liste défile pour garder la page courte */
+.tableau-admin {
+  max-height: 16rem;
+  min-height: auto;
+  overflow-y: auto;
+}
+
+/* Nom de produit coupé avec « … » au-delà de la largeur de la colonne */
+.nom-tronque {
+  display: block;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ligne-choisie {
+  background-color: #d6d6d6;
+}
+
+/* Même alignement et taille que les titres .accueil-titre */
+.section-repliable summary {
+  padding-left: 1rem;
+  font-size: 1.25rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.section-repliable > p {
+  padding-left: 1rem;
+}
+
+.section-repliable summary::-webkit-details-marker {
+  display: none;
+}
+
+.icone-repli {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.2rem;
+  background-color: var(--color-brule);
+  color: white;
+  transition: transform 0.2s ease-in-out;
+}
+
+.section-repliable:not([open]) .icone-repli {
+  transform: rotate(-90deg);
+}
+
+.formulaire-produit {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem 2rem;
+}
+
+.champ-large,
+.champ-image {
+  grid-column: span 2;
+}
+
+.formulaire-rapport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.zone-rapport {
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 600px) {
+  .formulaire-produit {
+    grid-template-columns: 1fr;
+  }
+
+  .champ-large,
+  .champ-image {
+    grid-column: span 1;
+  }
 }
