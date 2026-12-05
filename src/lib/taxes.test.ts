@@ -21,6 +21,29 @@ describe("calculerLigne — exemples du cahier (US-03)", () => {
   });
 });
 
+describe("produit non taxable (US-09, RM-16)", () => {
+  it("pot de miel non taxable à 20,00 $ → TPS 0,00 $ et TVQ 0,00 $", () => {
+    const ligne = calculerLigne(potDeMiel1kg);
+    expect(ligne.tpsEnCents).toBe(0);
+    expect(ligne.tvqEnCents).toBe(0);
+    expect(ligne.totalEnCents).toBe(2000);
+  });
+
+  it("reste à 0 $ de taxes peu importe la quantité ou le rabais", () => {
+    const ligne = calculerLigne({ ...potDeMiel1kg, quantite: 5 }, { pourcentageRabais: 15 });
+    expect(ligne.tpsEnCents).toBe(0);
+    expect(ligne.tvqEnCents).toBe(0);
+    expect(ligne.totalEnCents).toBe(10000 - 1500);
+  });
+
+  it("un panier de produits non taxables n'a aucune taxe", () => {
+    const { totaux } = calculerTotaux([potDeMiel1kg, { ...potDeMiel1kg, prixUnitaireEnCents: 1300, quantite: 3 }]);
+    expect(totaux.tpsEnCents).toBe(0);
+    expect(totaux.tvqEnCents).toBe(0);
+    expect(totaux.totalEnCents).toBe(totaux.sousTotalEnCents);
+  });
+});
+
 describe("calculerTotaux — panier mixte (RM-13)", () => {
   it("8,00 $ taxable + 20,00 $ non taxable = 28,00 $ → 29,20 $", () => {
     const { totaux } = calculerTotaux([bonbons, potDeMiel1kg]);
