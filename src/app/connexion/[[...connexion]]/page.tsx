@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SignIn } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import Banniere from "../../components/Banniere";
+import { adresseDeRetour } from "@/lib/retour";
 import { obtenirSession } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -9,8 +10,14 @@ export const metadata: Metadata = {
 };
 
 // Route « attrape-tout » : Clerk ajoute ses étapes à l'adresse (ex. /connexion/factor-one)
-export default async function Connexion() {
-  if (await obtenirSession()) redirect("/compte");
+type ConnexionProps = {
+  // Page où revenir après (ex. /panier), transmise par Clerk d'une étape à l'autre
+  searchParams: Promise<{ redirect_url?: string | string[] }>;
+};
+
+export default async function Connexion({ searchParams }: ConnexionProps) {
+  const retour = adresseDeRetour((await searchParams).redirect_url);
+  if (await obtenirSession()) redirect(retour ?? "/compte");
 
   return (
     <div className="accueil">

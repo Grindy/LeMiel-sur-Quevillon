@@ -398,7 +398,7 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 2. **Étant donné** qu'il reste 1 produit, **quand** deux clients paient en même temps, **alors** un seul obtient le produit et l'autre voit « Produit épuisé, désolé » avant d'être débité.
 3. **Étant donné** que j'ai commencé un paiement, **quand** j'abandonne pendant plus de 30 minutes, **alors** ma commande est annulée et les produits sont remis en stock.
 4. **Étant donné** un paiement réussi, **quand** Stripe envoie deux fois le même webhook, **alors** une seule commande est payée et un seul reçu est envoyé.
-5. **Étant donné** que je ne suis pas connecté, **quand** je veux ajouter un produit au panier, **alors** je suis invité à me connecter ou à créer un compte.
+5. **Étant donné** que je ne suis pas connecté, **quand** j'ajoute des produits au panier, **alors** ils sont gardés dans mon panier d'invité, et la page du panier m'invite à me connecter ou à créer un compte pour payer.
 
 **US-03 — Voir le total taxes comprises avant de payer**
 1. **Étant donné** un produit taxable à 8,00 $, **quand** j'affiche le récapitulatif, **alors** je vois TPS 0,40 $, TVQ 0,80 $ et total 9,20 $.
@@ -460,7 +460,7 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 1. **Étant donné** que je ne suis pas connecté, **quand** je crée un compte avec mon prénom, mon nom, mon courriel et un mot de passe, **alors** mon compte est créé avec le rôle client et je suis connecté.
 2. **Étant donné** que je ne suis pas connecté, **quand** je crée un compte avec Google, **alors** mon prénom, mon nom et mon courriel sont repris de Google et aucun autre champ n'est exigé.
 3. **Étant donné** un courriel déjà associé à un compte, **quand** je crée un compte avec ce courriel, **alors** je vois « Un compte existe déjà avec ce courriel » et je suis invité à me connecter.
-4. **Étant donné** que j'ai été invité à créer un compte en ajoutant un produit au panier (US-02), **quand** la création est terminée, **alors** je reviens à la page où j'étais.
+4. **Étant donné** que j'ai été invité à me connecter ou à créer un compte depuis le panier (US-02), **quand** la connexion ou la création est terminée, **alors** je reviens au panier et les produits ajoutés comme invité s'y trouvent toujours (quantités additionnées, sans dépasser le stock).
 5. **Étant donné** un nouveau compte créé chez Clerk, **quand** le système enregistre l'utilisateur, **alors** une seule fiche `Utilisateur` est créée (`clerkId` unique), même si l'événement de création est reçu deux fois.
 
 **US-25 — Gérer mes adresses de livraison**
