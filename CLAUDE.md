@@ -43,6 +43,24 @@ Aucun framework de tests n'est configuré.
 
 Les tâches sont des **issues GitHub** du dépôt, suivies dans le tableau GitHub Projects **LMSQ** : https://github.com/users/Grindy/projects/7 (statuts Backlog → Ready → In progress → In review → Done, champs Priority et Size). Pour lister, créer, modifier, faire progresser ou fermer une tâche, utiliser le skill `/tableau` (`.claude/skills/tableau/SKILL.md`), qui contient les identifiants du tableau et les commandes `gh`. Mettre `Closes #N` dans la description des PR.
 
+## PR ouvertes qui touchent les mêmes fichiers (obligatoire)
+
+Avant de modifier un fichier (et de nouveau avant un commit ou l'ouverture d'une PR), vérifier si une PR ouverte d'un membre de l'équipe modifie déjà ce fichier :
+
+```bash
+gh pr list --repo Grindy/LeMiel-sur-Quevillon --state open \
+  --json number,title,author,headRefName,files \
+  --jq '.[] | {number, title, auteur: .author.login, branche: .headRefName, fichiers: [.files[].path]}'
+```
+
+Ignorer la PR de la branche courante. Si une autre PR touche un fichier visé :
+
+1. Lire ses changements (`gh pr diff N`) et en tenir compte : ne pas réintroduire du code qu'elle retire ou déplace (fichier supprimé ou renommé, prop ou type retiré, etc.), réutiliser ce qu'elle ajoute plutôt que le dupliquer, et ne pas défaire ses choix sans en parler.
+2. Si le travail dépend de cette PR, créer la branche à partir de la sienne (`git checkout -b <nouvelle-branche> <branche-de-la-PR>`) et ouvrir la PR avec `--base <branche-de-la-PR>` (GitHub la redirige vers `main` quand la première est fusionnée et sa branche supprimée). Sinon, partir de `main` et limiter les changements aux parties du fichier que l'autre PR ne touche pas.
+3. Le signaler à l'utilisateur avant de commencer (numéro de la PR, fichiers en commun, approche choisie) et l'indiquer dans la description de la PR (« Dépend de #N » ou « Touche aussi des fichiers de #N »).
+
+`docs/journal-ia.md` est presque toujours touché : ajouter sa ligne à la fin quand même, mais prévenir qu'un conflit est probable si une autre PR ouverte y ajoute aussi une ligne.
+
 ## Journal d'utilisation de l'IA (obligatoire)
 
 Chaque session de travail avec une IA doit être consignée dans `docs/journal-ia.md`, **avant de terminer la tâche** (et avant tout commit qui inclut le travail de la session). Ajouter une ligne par demande significative au tableau du journal, avec les colonnes :
