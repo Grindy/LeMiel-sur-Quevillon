@@ -154,6 +154,9 @@ export const adressesDemo: Adresse[] = [
   {
     id: "demo-adresse-1",
     utilisateurId: utilisateursDemo.abonne.id,
+    prenom: "Mammy",
+    nom: "McBee",
+    telephone: "819-555-0123",
     ligne1: "15 rue des Pommiers",
     ligne2: null,
     ville: "Lebel-sur-Quévillon",
@@ -165,6 +168,9 @@ export const adressesDemo: Adresse[] = [
   {
     id: "demo-adresse-2",
     utilisateurId: utilisateursDemo.admin.id,
+    prenom: "Bee",
+    nom: "McBee",
+    telephone: null,
     ligne1: "88 rue des Épinettes",
     ligne2: null,
     ville: "Lebel-sur-Quévillon",
@@ -192,7 +198,7 @@ function commande(
     adresseId: "demo-adresse-1",
     codePromoId: null,
     statut: "PAYEE",
-    livraisonNom: "Lynda Tremblay",
+    livraisonNom: "Mammy McBee",
     livraisonTelephone: "819-555-0123",
     livraisonLigne1: "15 rue des Pommiers",
     livraisonLigne2: null,
