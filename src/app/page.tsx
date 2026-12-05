@@ -5,14 +5,14 @@ export default function Accueil() {
   return (
     <div className="accueil">
       {/* image sur toute la largeur */}
-      <Banniere src="/ruches.jpg" alt="Ruches du Miel-sur-Quévillon" />
+      <Banniere src="/ruches.jpg" alt="Ruches de LeMiel-sur-Quévillon" />
 
       {/* textes */}
       <div className="accueil-sections">
         <section className="accueil-section">
           <h2 className="accueil-titre">Qui sommes-nous?</h2>
           <div className="accueil-boite">
-            <p>Nous sommes Le-Miel-sur-Quévillon, un organisme à but non-lucratif établit sur le territoire de la Baie-James, à Lebel-sur-Quévillon.</p>
+            <p>Nous sommes LeMiel-sur-Quévillon, un organisme à but non-lucratif établit sur le territoire de la Baie-James, à Lebel-sur-Quévillon.</p>
           </div>
         </section>
 

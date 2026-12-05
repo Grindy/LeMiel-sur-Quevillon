@@ -95,7 +95,7 @@ export default function Header({ connecte }: HeaderProps) {
         <Link href="/" className="entete-logo" aria-label="Retour à l'accueil">
           <Image
             src="/LeMiel_Logo_Sticker_Crop.png"
-            alt="Logo Le-Miel-sur-Quévillon"
+            alt="Logo LeMiel-sur-Quévillon"
             width={90}
             height={90}
             priority
@@ -104,7 +104,7 @@ export default function Header({ connecte }: HeaderProps) {
 
         {/* Titre + boutons de navigation */}
         <div className="entete-centre">
-          <h1 className="entete-titre">Le-Miel-sur-Quévillon</h1>
+          <h1 className="entete-titre">LeMiel-sur-Quévillon</h1>
 
           {/* Boutons du menu, panier et A+/A- sur la même ligne, même espace entre chacun */}
           <div className="entete-boutons">
