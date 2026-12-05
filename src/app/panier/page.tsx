@@ -1,0 +1,190 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Banniere from "../components/Banniere";
+import Formulaire from "../components/Formulaire";
+import Popup from "../components/Popup";
+import QuantitePanier from "./QuantitePanier";
+import LivraisonEtPaiement from "./LivraisonEtPaiement";
+import { appliquerCodePromo } from "@/lib/actions/panier";
+import { obtenirSession } from "@/lib/session";
+import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
+import { listerAdresses } from "@/lib/services/adresses";
+import { listerCommandes } from "@/lib/services/commandes";
+import { formaterPrix, libelleSaison } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: "Mon panier | Le-Miel-sur-Quévillon",
+};
+
+type PanierProps = {
+  // Retour de Stripe : ?paiement=succes | abandon | refus
+  searchParams: Promise<{ paiement?: string }>;
+};
+
+export default async function Panier({ searchParams }: PanierProps) {
+  const { paiement } = await searchParams;
+  const session = await obtenirSession();
+  const lignes = await obtenirPanier(session?.utilisateur.id ?? null);
+  const recap = calculerRecapitulatif(lignes);
+  const adresses = session ? await listerAdresses(session.utilisateur.id) : [];
+
+  return (
+    <div className="accueil">
+      <Banniere src="/produits-banniere.jpg" alt="Les produits du Miel-sur-Quévillon" />
+
+      <div className="accueil-sections">
+        <div className="encadre-attention">
+          <p className="encadre-attention-titre">!!! ATTENTION !!!</p>
+          <p>
+            Il nous est impossible pour le moment de traiter des commandes provenant de
+            l&apos;extérieur de Lebel-sur-Quévillon. Pour que votre commande soit traitée, vous devez
+            entrer une adresse valide de Lebel-sur-Quévillon. Votre commande vous sera alors livrée
+            par un de nos bénévoles dans les <strong>deux jours ouvrables</strong>.
+          </p>
+        </div>
+
+        <section className="accueil-section">
+          <h2 className="accueil-titre">Votre panier</h2>
+
+          <div className="accueil-boite">
+            {lignes.length === 0 ? (
+              <p>
+                Votre panier est vide. <Link href="/produits">Voir nos produits</Link>
+              </p>
+            ) : (
+              <>
+                <div className="tableau-defilant">
+                  <table className="tableau">
+                    <thead>
+                      <tr>
+                        <th scope="col">Produit</th>
+                        <th scope="col">Format</th>
+                        <th scope="col">Qté</th>
+                        <th scope="col">Saison</th>
+                        <th scope="col">Année</th>
+                        <th scope="col" className="nombre">Prix unit.</th>
+                        <th scope="col" className="nombre">Prix</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lignes.map(({ produit, quantite }) => (
+                        <tr key={produit.id}>
+                          <td>{produit.nom}</td>
+                          <td>{produit.format}</td>
+                          <td>
+                            <QuantitePanier
+                              produitId={produit.id}
+                              nomProduit={produit.nom}
+                              quantite={quantite}
+                              stock={produit.quantiteDisponible}
+                            />
+                          </td>
+                          <td>{libelleSaison(produit.saison)}</td>
+                          <td>{produit.annee}</td>
+                          <td className="nombre">{formaterPrix(produit.prixEnCents)}</td>
+                          <td className="nombre">{formaterPrix(produit.prixEnCents * quantite)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="panier-bas">
+                  <div className="bloc-ambre code-promo">
+                    <Formulaire action={appliquerCodePromo} className="formulaire-simple">
+                      <label className="champ">
+                        Vous avez un code promo?
+                        <input name="code" autoComplete="off" />
+                      </label>
+                      <button type="submit" className="btn-action">
+                        Appliquer
+                      </button>
+                    </Formulaire>
+                  </div>
+
+                  <dl className="recapitulatif">
+                    <dt>Sous-total</dt>
+                    <dd>{formaterPrix(recap.sousTotalEnCents)}</dd>
+                    <dt>TPS</dt>
+                    <dd>{formaterPrix(recap.tpsEnCents)}</dd>
+                    <dt>TVQ</dt>
+                    <dd>{formaterPrix(recap.tvqEnCents)}</dd>
+                    <dt className="recapitulatif-total">TOTAL</dt>
+                    <dd className="recapitulatif-total">{formaterPrix(recap.totalEnCents)}</dd>
+                  </dl>
+                </div>
+
+                {session ? (
+                  <LivraisonEtPaiement adresses={adresses} />
+                ) : (
+                  <div className="connexion-requise">
+                    <p>Un compte est nécessaire pour acheter. Connectez-vous pour compléter la transaction.</p>
+                    <div className="rangee-boutons">
+                      <Link href="/inscription" className="btn-action">
+                        Inscription
+                      </Link>
+                      <Link href="/connexion" className="btn-action">
+                        Connexion
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {paiement && <PopupPaiement paiement={paiement} utilisateurId={session?.utilisateur.id} />}
+    </div>
+  );
+}
+
+// Popups des maquettes affichées au retour de Stripe (#65, #68, #64)
+async function PopupPaiement({ paiement, utilisateurId }: { paiement: string; utilisateurId?: string }) {
+  if (paiement === "succes") {
+    const session = await obtenirSession();
+    // Démo : dernière commande payée. La branche CRUD lira la commande de la session Stripe.
+    const [commande] = utilisateurId ? await listerCommandes(utilisateurId) : [];
+    return (
+      <Popup titre={`Merci de votre commande${session ? ` ${session.utilisateur.prenom}` : ""}!`} type="succes" fermerHref="/">
+        {commande && (
+          <p>
+            Commande #{commande.numero}
+            <br />
+            {formaterPrix(commande.totalEnCents)}
+          </p>
+        )}
+        {session && (
+          <p>
+            Reçu envoyé par courriel à l&apos;adresse :
+            <br />
+            {session.utilisateur.courriel}
+          </p>
+        )}
+      </Popup>
+    );
+  }
+
+  if (paiement === "abandon") {
+    // Démo : l'heure viendra de Commande.expireLe (réservation de 30 min, RM-02)
+    return (
+      <Popup titre="Paiement abandonné" type="erreur" fermerHref="/panier">
+        <p>
+          Votre paiement n&apos;a pas été finalisé. Le contenu de votre panier est réservé
+          jusqu&apos;à 15h20.
+        </p>
+      </Popup>
+    );
+  }
+
+  if (paiement === "refus") {
+    return (
+      <Popup titre="Carte refusée" type="erreur" fermerHref="/panier">
+        <p>Réessayez avec une autre carte.</p>
+      </Popup>
+    );
+  }
+
+  return null;
+}

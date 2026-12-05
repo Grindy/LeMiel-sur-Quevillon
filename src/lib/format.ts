@@ -1,0 +1,41 @@
+// Fonctions d'affichage partagées (utilisables côté serveur et côté client).
+import type { Saison } from "@prisma/client";
+
+const formateurPrix = new Intl.NumberFormat("fr-CA", {
+  style: "currency",
+  currency: "CAD",
+});
+
+// Les montants sont stockés en cents (Int) : 1300 → « 13,00 $ »
+export function formaterPrix(cents: number): string {
+  return formateurPrix.format(cents / 100);
+}
+
+const libellesSaison: Record<Saison, string> = {
+  PRINTEMPS: "Printemps",
+  ETE: "Été",
+  AUTOMNE: "Automne",
+  HIVER: "Hiver",
+};
+
+export function libelleSaison(saison: Saison): string {
+  return libellesSaison[saison];
+}
+
+// Version courte pour les tableaux étroits (tableau de bord admin)
+const libellesSaisonCourts: Record<Saison, string> = {
+  PRINTEMPS: "Print",
+  ETE: "Été",
+  AUTOMNE: "Aut",
+  HIVER: "Hiv",
+};
+
+export function libelleSaisonCourt(saison: Saison): string {
+  return libellesSaisonCourts[saison];
+}
+
+const formateurDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "long" });
+
+export function formaterDate(date: Date): string {
+  return formateurDate.format(date);
+}

@@ -1,6 +1,10 @@
-"use client";
-
+import type { Metadata } from "next";
 import Image from "next/image";
+import Banniere from "@/app/components/Banniere";
+
+export const metadata: Metadata = {
+  title: "Nos abeilles | Le-Miel-sur-Quévillon",
+};
 
 const blocs = [
   {
@@ -29,16 +33,7 @@ const blocs = [
 export default function Abeilles() {
   return (
     <div className="accueil">
-      <section className="accueil-banniere">
-        <Image
-          src="/abeilles-banniere.jpg"
-          alt="Les abeilles du Miel-sur-Quévillon"
-          fill
-          priority
-          sizes="(min-width: 780px) 780px, 100vw"
-          className="accueil-banniere-img"
-        />
-      </section>
+      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles du Miel-sur-Quévillon" />
 
       <div className="accueil-sections">
         {blocs.map((bloc) => (

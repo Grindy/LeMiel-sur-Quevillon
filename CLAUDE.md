@@ -28,20 +28,43 @@ Aucun framework de tests n'est configuré.
 
 ## Architecture
 
-**Navigation entre pages côté client, pas par le routage de fichiers.** `src/app/page.tsx` est un composant `"use client"` qui contient `useState<Page>("accueil" | "produits" | "abeilles")`; il affiche `Header`, l'un des composants de section, puis `Footer`. Les dossiers `accueil/`, `produits/` et `abeilles/` contiennent des fichiers `page.tsx`, donc ils sont *aussi* accessibles comme de vraies routes (`/produits`, etc.), mais en utilisation normale ils sont importés et affichés comme composants dans la page racine. `Accueil` et `Header` reçoivent un callback `onNavigate`. Le type union `Page` est dupliqué dans `page.tsx`, `Header.tsx` et `accueil/page.tsx` — les mettre tous à jour lors de l'ajout d'une section.
+**Navigation par les routes de l'App Router.** Chaque section est une vraie route : `/` (`src/app/page.tsx`, accueil), `/produits`, `/abeilles`, `/panier`, `/amis-du-rucher`, `/compte`, `/connexion`, `/inscription` et `/admin` (UI selon `docs/maquettes/LMSQFull.png`). `src/app/layout.tsx` affiche `Header`, `<main className="contenu">{children}</main>` et `Footer` autour de chaque page. La navigation se fait avec `<Link>` de `next/link`; `Header` (composant client) utilise `usePathname()` pour la classe `btn-nav-actif` et `aria-current="page"`. Les pages sont des Server Components (pas de `"use client"`) et exportent leur `metadata`. Pour ajouter une section : créer `src/app/<route>/page.tsx` et, au besoin, un `<Link>` dans `Header`.
 
-**Les données des produits sont codées en dur** sous forme de tableau dans `src/app/produits/page.tsx` (nom, prix, format, enStock, saison, annee, badge…); elles ne proviennent pas encore de la base de données.
+**Données de démonstration, pas encore de BD ni de Stripe.** Les pages ne lisent jamais Prisma directement :
+- `src/lib/services/*` (`server-only`) — fonctions de lecture (`listerProduitsCatalogue`, `obtenirPanier`, `calculerRecapitulatif`, `listerAdresses`, `listerCommandes`…) qui renvoient pour l'instant `src/lib/services/donnees-demo.ts`, typé avec les types Prisma (montants en cents). La branche CRUD remplacera le corps de ces fonctions, puis supprimera `donnees-demo.ts`.
+- `src/lib/actions/*` (`"use server"`) — server actions des formulaires et boutons, **vides** : elles renvoient `ACTION_A_VENIR` (`src/lib/actions/etat.ts`), affiché par le composant `Formulaire` (`useActionState`).
+- `src/lib/session.ts` — session **simulée** : `obtenirSession()` renvoie `null` (invité) ou `{ utilisateur, estAbonne, estAdmin }` selon la constante `ETAT_DEMO` ou la variable d'environnement `LMSQ_ETAT_DEMO` (`invite`, `client`, `abonne`, `admin`). Clerk (#38) remplacera seulement ce fichier. Le `layout` passe `connecte` au `Header` (« Mon compte » → `/compte` ou `/connexion`) et `estAdmin` au `Footer` (bouton « Administrer »).
+- Les boutons Stripe (« Payer ma commande », « Je m'abonne! », « Gérer mon abonnement ») n'ont pas d'action. Les popups de retour de paiement s'affichent sur `/panier?paiement=succes|abandon|refus`.
+- Composants partagés dans `src/app/components/` : `Banniere`, `Formulaire`, `BoiteMessages`, `SelecteurQuantite`, `Popup`, `ChampsAdresse`, `AjoutPanier`.
 
 **Bouton d'accessibilité pour la taille du texte :** `Header` ajoute/retire la classe `texte-gros` sur `<html>`; `globals.css` agrandit les polices sous `html.texte-gros`.
 
 **Couche base de données (en cours) :**
-- `src/lib/prisma.ts` — `PrismaClient` singleton avec l'adaptateur `PrismaPg`, mis en cache sur `globalThis` hors production, marqué `import "server-only"` (ne l'importer que depuis des Server Components / server actions / route handlers, jamais depuis l'arborescence client de `page.tsx`).
+- `src/lib/prisma.ts` — `PrismaClient` singleton avec l'adaptateur `PrismaPg`, mis en cache sur `globalThis` hors production, marqué `import "server-only"` (ne l'importer que depuis des Server Components / server actions / route handlers, jamais depuis un composant `"use client"` comme `Header`).
 - `prisma.config.ts` — configuration Prisma 7 : lit `DATABASE_URL` depuis `.env` via `dotenv/config`; l'URL de la source de données est définie ici, pas dans `schema.prisma`.
 - `prisma/schema.prisma` contient le modèle de données (10 modèles, 6 énumérations, noms en français) décrit dans `docs/classes.md` et à la section 9 de `docs/cahier-des-charges.md`; il utilise le générateur `prisma-client-js` (`.gitignore` prévoit déjà `/src/generated/prisma` pour le nouveau générateur `prisma-client`). Toute modification du schéma doit être reportée dans ces deux documents.
 
 ## Tableau de projet
 
 Les tâches sont des **issues GitHub** du dépôt, suivies dans le tableau GitHub Projects **LMSQ** : https://github.com/users/Grindy/projects/7 (statuts Backlog → Ready → In progress → In review → Done, champs Priority et Size). Pour lister, créer, modifier, faire progresser ou fermer une tâche, utiliser le skill `/tableau` (`.claude/skills/tableau/SKILL.md`), qui contient les identifiants du tableau et les commandes `gh`. Mettre `Closes #N` dans la description des PR.
+
+## PR ouvertes qui touchent les mêmes fichiers (obligatoire)
+
+Avant de modifier un fichier (et de nouveau avant un commit ou l'ouverture d'une PR), vérifier si une PR ouverte d'un membre de l'équipe modifie déjà ce fichier :
+
+```bash
+gh pr list --repo Grindy/LeMiel-sur-Quevillon --state open \
+  --json number,title,author,headRefName,files \
+  --jq '.[] | {number, title, auteur: .author.login, branche: .headRefName, fichiers: [.files[].path]}'
+```
+
+Ignorer la PR de la branche courante. Si une autre PR touche un fichier visé :
+
+1. Lire ses changements (`gh pr diff N`) et en tenir compte : ne pas réintroduire du code qu'elle retire ou déplace (fichier supprimé ou renommé, prop ou type retiré, etc.), réutiliser ce qu'elle ajoute plutôt que le dupliquer, et ne pas défaire ses choix sans en parler.
+2. Si le travail dépend de cette PR, créer la branche à partir de la sienne (`git checkout -b <nouvelle-branche> <branche-de-la-PR>`) et ouvrir la PR avec `--base <branche-de-la-PR>` (GitHub la redirige vers `main` quand la première est fusionnée et sa branche supprimée). Sinon, partir de `main` et limiter les changements aux parties du fichier que l'autre PR ne touche pas.
+3. Le signaler à l'utilisateur avant de commencer (numéro de la PR, fichiers en commun, approche choisie) et l'indiquer dans la description de la PR (« Dépend de #N » ou « Touche aussi des fichiers de #N »).
+
+`docs/journal-ia.md` est presque toujours touché : ajouter sa ligne à la fin quand même, mais prévenir qu'un conflit est probable si une autre PR ouverte y ajoute aussi une ligne.
 
 ## Journal d'utilisation de l'IA (obligatoire)
 
