@@ -6,13 +6,14 @@ import "server-only";
 
 import type { Utilisateur } from "@prisma/client";
 import { connection } from "next/server";
+import { estAmiDuRucher } from "./abonnement";
 import { abonnementsDemo, utilisateursDemo } from "./services/donnees-demo";
 
 export type EtatDemo = "invite" | "client" | "abonne" | "admin";
 
 // Changer cette valeur pour voir le site comme un invité, un nouveau client, un client abonné
 // aux Amis du Rûcher ou un administrateur. La variable d'environnement LMSQ_ETAT_DEMO a priorité.
-const ETAT_DEMO: EtatDemo = "client";
+const ETAT_DEMO: EtatDemo = "abonne";
 
 export type Session = {
   utilisateur: Utilisateur;
@@ -37,10 +38,8 @@ export async function obtenirSession(): Promise<Session | null> {
   if (etat === "invite") return null;
 
   const utilisateur = utilisateursDemo[etat];
-  // À remplacer par la vraie règle (#76 estAmiDuRucher : actif ou en période de grâce)
-  const estAbonne = abonnementsDemo.some(
-    (a) => a.utilisateurId === utilisateur.id && a.statut === "ACTIF",
-  );
+  // Ami du Rûcher valide : actif ou en période de grâce (RM-05, RM-06)
+  const estAbonne = estAmiDuRucher(abonnementsDemo.find((a) => a.utilisateurId === utilisateur.id));
 
   return { utilisateur, estAbonne, estAdmin: utilisateur.role === "ADMINISTRATEUR" };
 }
