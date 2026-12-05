@@ -29,7 +29,7 @@ describe("genererRecu — contenu (US-04)", () => {
   const recu = genererRecu(commande, client);
 
   it("sujet avec le numéro de commande", () => {
-    expect(recu.sujet).toBe("Votre reçu — Commande n° 12 — Le-Miel-sur-Quévillon");
+    expect(recu.sujet).toBe("Votre reçu — Commande n° 12 — LeMiel-sur-Quévillon");
   });
 
   it.each(["html", "texte"] as const)("version %s : numéro, produits, taxes, total et adresse", (version) => {

@@ -53,9 +53,9 @@ async function main() {
   const contenu = recu
     ? recuDeDemonstration(destinataire)
     : {
-        sujet: "Essai — Le-Miel-sur-Quévillon",
-        html: "<p>Bonjour!</p><p>Ce courriel confirme que l'envoi par Resend fonctionne pour <strong>Le-Miel-sur-Quévillon</strong>.</p>",
-        texte: "Bonjour!\n\nCe courriel confirme que l'envoi par Resend fonctionne pour Le-Miel-sur-Quévillon.",
+        sujet: "Essai — LeMiel-sur-Quévillon",
+        html: "<p>Bonjour!</p><p>Ce courriel confirme que l'envoi par Resend fonctionne pour <strong>LeMiel-sur-Quévillon</strong>.</p>",
+        texte: "Bonjour!\n\nCe courriel confirme que l'envoi par Resend fonctionne pour LeMiel-sur-Quévillon.",
       };
 
   const resultat = await envoyerCourriel({ a: destinataire, ...contenu });
