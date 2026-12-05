@@ -7,7 +7,7 @@ import { inscrire } from "@/lib/actions/compte";
 import { obtenirSession } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Inscription | Le-Miel-sur-Quévillon",
+  title: "Inscription | LeMiel-sur-Quévillon",
 };
 
 export default async function Inscription() {
@@ -15,7 +15,7 @@ export default async function Inscription() {
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles du Miel-sur-Quévillon" />
+      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <section className="bloc-formulaire">

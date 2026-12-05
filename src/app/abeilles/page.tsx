@@ -3,7 +3,7 @@ import Image from "next/image";
 import Banniere from "@/app/components/Banniere";
 
 export const metadata: Metadata = {
-  title: "Nos abeilles | Le-Miel-sur-Quévillon",
+  title: "Nos abeilles | LeMiel-sur-Quévillon",
 };
 
 const blocs = [
@@ -33,7 +33,7 @@ const blocs = [
 export default function Abeilles() {
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles du Miel-sur-Quévillon" />
+      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         {blocs.map((bloc) => (

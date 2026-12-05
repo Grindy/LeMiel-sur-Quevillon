@@ -6,7 +6,7 @@ import { listerProduitsCatalogue } from "@/lib/services/produits";
 import { formaterPrix, libelleSaison } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "Nos produits | Le-Miel-sur-Quévillon",
+  title: "Nos produits | LeMiel-sur-Quévillon",
 };
 
 export default async function Produits() {
@@ -14,7 +14,7 @@ export default async function Produits() {
 
   return (
     <div className="accueil">
-      <Banniere src="/produits-banniere.jpg" alt="Les produits du Miel-sur-Quévillon" />
+      <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         {produits.map((produit) => {
