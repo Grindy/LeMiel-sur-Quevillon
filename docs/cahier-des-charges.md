@@ -542,7 +542,7 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 | RM-14 | Un même événement Stripe (webhook) n'est traité qu'une seule fois. | Table `EvenementWebhook` |
 | RM-15 | Une commande est marquée payée uniquement à la réception d'un webhook dont la signature est valide. | Route Handler webhook |
 | RM-16 | Un produit non taxable (produit d'épicerie) a toujours une TPS et une TVQ de 0,00 $. | Fonction de calcul testée |
-| RM-17 | Aucune taxe n'est perçue tant que les ventes brutes payées de l'année civile, en incluant la commande en cours, ne dépassent pas 30 000 $. Le seuil est défini dans la variable d'environnement `SEUIL_TAXES_CENTS`. | Fonction de calcul testée |
+| RM-17 | Aucune taxe n'est perçue tant que les ventes brutes payées de l'année civile (1er janvier au 31 décembre, heure du Québec), en incluant la commande en cours, ne dépassent pas 30 000 $ : les taxes s'appliquent à toute la commande dès que ce total atteint 30 000,01 $. Les ventes brutes sont le sous-total moins le rabais des commandes payées, avant taxes ; les paiements d'abonnement seront ajoutés plus tard (#111). Le seuil est défini dans la variable d'environnement `SEUIL_TAXES_CENTS` (30 000 $ par défaut). Simplification retenue pour le projet : la loi se base plutôt sur les trimestres civils et exige l'inscription aux fichiers de la TPS et de la TVQ. | Fonction de calcul testée |
 
 ---
 
