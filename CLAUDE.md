@@ -28,9 +28,14 @@ Aucun framework de tests n'est configuré.
 
 ## Architecture
 
-**Navigation par les routes de l'App Router.** Chaque section est une vraie route : `/` (`src/app/page.tsx`, accueil), `/produits` et `/abeilles`. `src/app/layout.tsx` affiche `Header`, `<main className="contenu">{children}</main>` et `Footer` autour de chaque page. La navigation se fait avec `<Link>` de `next/link`; `Header` (composant client) utilise `usePathname()` pour la classe `btn-nav-actif` et `aria-current="page"`. Les pages sont des Server Components (pas de `"use client"`) et exportent leur `metadata`. Pour ajouter une section : créer `src/app/<route>/page.tsx` et, au besoin, un `<Link>` dans `Header`.
+**Navigation par les routes de l'App Router.** Chaque section est une vraie route : `/` (`src/app/page.tsx`, accueil), `/produits`, `/abeilles`, `/panier`, `/amis-du-rucher`, `/compte`, `/connexion`, `/inscription` et `/admin` (UI selon `docs/maquettes/LMSQFull.png`). `src/app/layout.tsx` affiche `Header`, `<main className="contenu">{children}</main>` et `Footer` autour de chaque page. La navigation se fait avec `<Link>` de `next/link`; `Header` (composant client) utilise `usePathname()` pour la classe `btn-nav-actif` et `aria-current="page"`. Les pages sont des Server Components (pas de `"use client"`) et exportent leur `metadata`. Pour ajouter une section : créer `src/app/<route>/page.tsx` et, au besoin, un `<Link>` dans `Header`.
 
-**Les données des produits sont codées en dur** sous forme de tableau dans `src/app/produits/page.tsx` (nom, prix, format, enStock, saison, annee, badge…); elles ne proviennent pas encore de la base de données.
+**Données de démonstration, pas encore de BD ni de Stripe.** Les pages ne lisent jamais Prisma directement :
+- `src/lib/services/*` (`server-only`) — fonctions de lecture (`listerProduitsCatalogue`, `obtenirPanier`, `calculerRecapitulatif`, `listerAdresses`, `listerCommandes`…) qui renvoient pour l'instant `src/lib/services/donnees-demo.ts`, typé avec les types Prisma (montants en cents). La branche CRUD remplacera le corps de ces fonctions, puis supprimera `donnees-demo.ts`.
+- `src/lib/actions/*` (`"use server"`) — server actions des formulaires et boutons, **vides** : elles renvoient `ACTION_A_VENIR` (`src/lib/actions/etat.ts`), affiché par le composant `Formulaire` (`useActionState`).
+- `src/lib/session.ts` — session **simulée** : `obtenirSession()` renvoie `null` (invité) ou `{ utilisateur, estAbonne, estAdmin }` selon la constante `ETAT_DEMO` ou la variable d'environnement `LMSQ_ETAT_DEMO` (`invite`, `client`, `abonne`, `admin`). Clerk (#38) remplacera seulement ce fichier. Le `layout` passe `connecte` au `Header` (« Mon compte » → `/compte` ou `/connexion`) et `estAdmin` au `Footer` (bouton « Administrer »).
+- Les boutons Stripe (« Payer ma commande », « Je m'abonne! », « Gérer mon abonnement ») n'ont pas d'action. Les popups de retour de paiement s'affichent sur `/panier?paiement=succes|abandon|refus`.
+- Composants partagés dans `src/app/components/` : `Banniere`, `Formulaire`, `BoiteMessages`, `SelecteurQuantite`, `Popup`, `ChampsAdresse`, `AjoutPanier`.
 
 **Bouton d'accessibilité pour la taille du texte :** `Header` ajoute/retire la classe `texte-gros` sur `<html>`; `globals.css` agrandit les polices sous `html.texte-gros`.
 

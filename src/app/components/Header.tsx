@@ -31,20 +31,30 @@ const iconePanier = (
   </svg>
 );
 
-type LienNav = { href: string; texte: string; icone?: ReactNode };
+// actifSur : chemins où le bouton est surligné (par défaut, son href)
+type LienNav = { href: string; texte: string; icone?: ReactNode; actifSur?: string[] };
 
-// Les 4 boutons du menu (le panier et le bouton A+/A- suivent « Mon compte »)
-const liensNav: LienNav[] = [
-  { href: "/produits", texte: "Nos produits", icone: iconeMarche },
-  { href: "/abeilles", texte: "Nos abeilles", icone: iconeAbeille },
-  { href: "/amis-du-rucher", texte: "Amis du Rûcher", icone: iconeEtoile },
-  { href: "/compte", texte: "Mon compte" },
-];
+type HeaderProps = {
+  connecte: boolean; // fourni par le layout, qui lit la session côté serveur
+};
 
-export default function Header() {
+export default function Header({ connecte }: HeaderProps) {
   // Chemin de la page affichée (ex. "/produits"), pour surligner le lien actif
   const chemin = usePathname();
   const estActif = (href: string) => chemin.startsWith(href);
+
+  // Les 4 boutons du menu (le panier et le bouton A+/A- suivent « Mon compte »).
+  // « Mon compte » mène à la connexion si personne n'est connecté.
+  const liensNav: LienNav[] = [
+    { href: "/produits", texte: "Nos produits", icone: iconeMarche },
+    { href: "/abeilles", texte: "Nos abeilles", icone: iconeAbeille },
+    { href: "/amis-du-rucher", texte: "Amis du Rûcher", icone: iconeEtoile },
+    {
+      href: connecte ? "/compte" : "/connexion",
+      texte: "Mon compte",
+      actifSur: ["/compte", "/connexion", "/inscription"],
+    },
+  ];
 
   // false = texte normal, true = texte agrandi
   const [texteGros, setTexteGros] = useState(false);
@@ -61,8 +71,8 @@ export default function Header() {
   }
 
   // Bouton du menu : fond noir et texte jaune quand on est sur sa page
-  function boutonNav({ href, texte, icone }: LienNav) {
-    const actif = estActif(href);
+  function boutonNav({ href, texte, icone, actifSur = [href] }: LienNav) {
+    const actif = actifSur.some(estActif);
     return (
       <Link
         key={href}
@@ -103,7 +113,7 @@ export default function Header() {
 
               <Link
                 href="/panier"
-                className={panierActif ? "btn-panier btn-panier-actif" : "btn-panier"}
+                className="btn-panier"
                 aria-label="Mon panier"
                 aria-current={panierActif ? "page" : undefined}
               >

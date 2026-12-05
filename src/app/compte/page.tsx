@@ -1,0 +1,94 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import Banniere from "../components/Banniere";
+import GestionAdresses from "./GestionAdresses";
+import { obtenirSession } from "@/lib/session";
+import { listerAdresses } from "@/lib/services/adresses";
+import { listerCommandes } from "@/lib/services/commandes";
+import { formaterDate, formaterPrix } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: "Mon compte | Le-Miel-sur-Quévillon",
+};
+
+export default async function Compte() {
+  const session = await obtenirSession();
+  // Page réservée aux utilisateurs connectés (#91)
+  if (!session) redirect("/connexion");
+
+  const { utilisateur, estAbonne } = session;
+  const [adresses, commandes] = await Promise.all([
+    listerAdresses(utilisateur.id),
+    listerCommandes(utilisateur.id),
+  ]);
+
+  return (
+    <div className="accueil">
+      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles du Miel-sur-Quévillon" />
+
+      <div className="accueil-sections">
+        <p className="texte-centre">
+          Bonjour {utilisateur.prenom}! Cette page vous permet de gérer les informations
+          enregistrées dans votre compte.
+        </p>
+
+        <section className="accueil-section">
+          <h2 className="accueil-titre">Vos adresses</h2>
+          <GestionAdresses adresses={adresses} />
+        </section>
+
+        <section className="accueil-section">
+          <h2 className="accueil-titre">Historique des commandes</h2>
+          <div className="accueil-boite">
+            {commandes.length === 0 ? (
+              <p>
+                Vous n&apos;avez pas encore passé de commande.{" "}
+                <Link href="/produits">Découvrir nos produits</Link>
+              </p>
+            ) : (
+              <div className="tableau-defilant">
+                <table className="tableau">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Commande</th>
+                      <th scope="col" className="nombre">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {commandes.map((c) => (
+                      <tr key={c.id}>
+                        <td>{formaterDate(c.creeLe)}</td>
+                        <td>#{c.numero}</td>
+                        <td className="nombre">{formaterPrix(c.totalEnCents)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Affiché seulement aux Amis du Rûcher; le portail Stripe sera branché plus tard (#81) */}
+        {estAbonne && (
+          <section>
+            <div className="bloc-ambre bloc-abonne">
+              <div>
+                <p>
+                  LeMiel-sur-Quévillon est très heureuse de vous compter parmi ses bienfaiteurs via
+                  le programme des Amis du Rûcher.
+                </p>
+                <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
+              </div>
+              <button type="button" className="btn-action">
+                Gérer mon abonnement
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

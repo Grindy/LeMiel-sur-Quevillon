@@ -1,20 +1,11 @@
-import Image from "next/image";
+import Banniere from "@/app/components/Banniere";
 import Link from "next/link";
 
 export default function Accueil() {
   return (
     <div className="accueil">
       {/* image sur toute la largeur */}
-      <section className="accueil-banniere">
-        <Image
-        src="/ruches.jpg"
-        alt="Ruches du Miel-sur-Quévillon"
-        fill
-        priority
-        sizes="(min-width: 1200px) 1200px, 100vw"
-        className="accueil-banniere-img"
-        />
-      </section>
+      <Banniere src="/ruches.jpg" alt="Ruches du Miel-sur-Quévillon" />
 
       {/* textes */}
       <div className="accueil-sections">

@@ -1,12 +1,25 @@
+import Link from "next/link";
+
 const COURRIEL_CONTACT = "lemielsurquevillon@mail.com";
 
-export default function Footer() {
+type FooterProps = {
+  estAdmin: boolean; // un administrateur connecté voit le bouton « Administrer »
+};
+
+export default function Footer({ estAdmin }: FooterProps) {
   // L'année se met à jour toute seule
   const annee = new Date().getFullYear();
 
   return (
     <footer className="pied">
-      <p className="pied-copyright">Copyright © LMSQ {annee}</p>
+      <div className="pied-centre">
+        <p>Copyright © LMSQ {annee}</p>
+        {estAdmin && (
+          <Link href="/admin" className="btn-administrer">
+            Administrer
+          </Link>
+        )}
+      </div>
 
       {/* Ouvre le logiciel de courriel avec l'adresse déjà remplie */}
       <a href={`mailto:${COURRIEL_CONTACT}`} className="pied-contact">
