@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Produit } from "@prisma/client";
+import { calculerTotaux, type OptionsCalcul } from "@/lib/taxes";
 import { lignesPanierDemo, produitsDemo } from "./donnees-demo";
 
 export type LignePanier = { produit: Produit; quantite: number };
@@ -23,27 +24,24 @@ export async function obtenirPanier(utilisateurId: string | null): Promise<Ligne
   });
 }
 
-// CALCUL TEMPORAIRE pour l'affichage : TPS 5 % et TVQ 9,975 % par ligne sur les produits
-// taxables, arrondies taxe par taxe. À remplacer par la fonction testée de #36 (RM-13, RM-16)
-// et le seuil de 30 000 $ de #89 (RM-17), calculés côté serveur (RM-12).
-export function calculerRecapitulatif(lignes: LignePanier[]): Recapitulatif {
-  let sousTotalEnCents = 0;
-  let tpsEnCents = 0;
-  let tvqEnCents = 0;
-
-  for (const { produit, quantite } of lignes) {
-    const montant = produit.prixEnCents * quantite;
-    sousTotalEnCents += montant;
-    if (produit.statutTaxe === "TAXABLE") {
-      tpsEnCents += Math.round(montant * 0.05);
-      tvqEnCents += Math.round(montant * 0.09975);
-    }
-  }
+// Récapitulatif du panier calculé par la fonction de src/lib/taxes.ts (RM-13, RM-16), côté serveur (RM-12).
+// Tant que le panier lit les données de démo, les taxes sont toujours affichées. Avec la BD (#56),
+// utiliser calculerTotauxAvecSeuil() de ./ventes pour appliquer le seuil de 30 000 $ (RM-17)
+// et le code promo du panier (#100, #101).
+export function calculerRecapitulatif(lignes: LignePanier[], options: OptionsCalcul = {}): Recapitulatif {
+  const { totaux } = calculerTotaux(
+    lignes.map(({ produit, quantite }) => ({
+      prixUnitaireEnCents: produit.prixEnCents,
+      quantite,
+      statutTaxe: produit.statutTaxe,
+    })),
+    options,
+  );
 
   return {
-    sousTotalEnCents,
-    tpsEnCents,
-    tvqEnCents,
-    totalEnCents: sousTotalEnCents + tpsEnCents + tvqEnCents,
+    sousTotalEnCents: totaux.sousTotalEnCents,
+    tpsEnCents: totaux.tpsEnCents,
+    tvqEnCents: totaux.tvqEnCents,
+    totalEnCents: totaux.totalEnCents,
   };
 }
