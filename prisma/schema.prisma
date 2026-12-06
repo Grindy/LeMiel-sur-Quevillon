@@ -75,6 +75,9 @@ model Utilisateur {
 model Adresse {
   id            String   @id @default(cuid())
   utilisateurId String
+  prenom        String // destinataire de la livraison (peut différer du titulaire du compte)
+  nom           String
+  telephone     String? // facultatif : sinon on joint le client par le courriel de son compte
   ligne1        String // numéro civique et rue
   ligne2        String? // appartement, etc.
   ville         String
@@ -116,10 +119,12 @@ model Produit {
 model Panier {
   id            String   @id @default(cuid())
   utilisateurId String   @unique
+  codePromoId   String? // code appliqué avec « Appliquer », recopié dans la commande au paiement (RM-10)
   creeLe        DateTime @default(now())
   modifieLe     DateTime @updatedAt
 
   utilisateur Utilisateur     @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  codePromo   CodePromo?      @relation(fields: [codePromoId], references: [id], onDelete: SetNull)
   lignes      ProduitPanier[]
 }
 
@@ -148,7 +153,7 @@ model Commande {
 
   // Copie de l'adresse de livraison au moment de l'achat (snapshot)
   livraisonNom        String
-  livraisonTelephone  String
+  livraisonTelephone  String? // facultatif (Adresse.telephone)
   livraisonLigne1     String
   livraisonLigne2     String?
   livraisonVille      String
@@ -211,6 +216,7 @@ model CodePromo {
   creeLe          DateTime @default(now())
 
   commandes Commande[]
+  paniers   Panier[]
 }
 
 // ─── Abonnement « Amis du Rûcher » ───────────────────────────────────────────
