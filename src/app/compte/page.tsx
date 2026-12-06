@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
 import GestionAdresses from "./GestionAdresses";
@@ -88,6 +89,15 @@ export default async function Compte() {
             </div>
           </section>
         )}
+
+        {/* Ferme la session Clerk et revient à l'accueil */}
+        <div className="texte-centre">
+          <SignOutButton redirectUrl="/">
+            <button type="button" className="btn-action">
+              Me déconnecter
+            </button>
+          </SignOutButton>
+        </div>
       </div>
     </div>
   );
