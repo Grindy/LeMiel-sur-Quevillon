@@ -7,6 +7,12 @@ import { frFR } from "@clerk/localizations";
 export const localisationClerk = {
   ...frFR,
   formFieldInputPlaceholder__signUpPassword: "Créez un mot de passe",
+  unstable__errors: {
+    ...frFR.unstable__errors,
+    // Inscription avec un courriel déjà utilisé (US-24 critère 3, 11.6). Le lien « Se connecter »
+    // est juste sous le formulaire.
+    form_identifier_exists__email_address: "Un compte existe déjà avec ce courriel. Connectez-vous plutôt.",
+  },
 };
 
 export const apparenceClerk = {
