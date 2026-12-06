@@ -120,10 +120,11 @@ export default async function Panier({ searchParams }: PanierProps) {
                   <div className="connexion-requise">
                     <p>Un compte est nécessaire pour acheter. Connectez-vous pour compléter la transaction.</p>
                     <div className="rangee-boutons">
-                      <Link href="/inscription" className="btn-action">
+                      {/* Après la connexion ou l'inscription, Clerk ramène au panier (US-24 critère 4) */}
+                      <Link href="/inscription?redirect_url=/panier" className="btn-action">
                         Inscription
                       </Link>
-                      <Link href="/connexion" className="btn-action">
+                      <Link href="/connexion?redirect_url=/panier" className="btn-action">
                         Connexion
                       </Link>
                     </div>
