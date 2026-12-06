@@ -12,12 +12,15 @@ Site web transactionnel pour LeMiel-sur-Quévillon, un organisme apicole à but 
 npm run dev      # serveur de développement Next.js
 npm run build    # build de production
 npm run lint     # ESLint (config flat, next core-web-vitals + typescript)
+npm test         # tests unitaires Vitest (une exécution); npm run test:watch pour le mode surveillance
+npm run courriel:essai -- vous@exemple.com   # envoie un courriel d'essai par Resend (sans clé : affiché dans la console)
+npm run courriel:essai -- --recu             # envoie un reçu de commande de démonstration (gabarit src/lib/courriels/recu.ts)
 npx prisma generate          # régénérer le client Prisma après une modification du schéma
 npx prisma migrate dev       # créer/appliquer les migrations (prisma/migrations)
 npx prisma db seed           # exécute la commande de seed définie dans prisma.config.ts
 ```
 
-Aucun framework de tests n'est configuré.
+Les tests unitaires (Vitest, `vitest.config.ts`) sont des fichiers `*.test.ts` placés à côté du code testé dans `src/` (ex. `src/lib/format.test.ts`); l'alias `@/*` y fonctionne. Le code testé ne doit pas importer `server-only` (garder la logique de calcul dans des fonctions pures).
 
 ## Stack
 
@@ -88,4 +91,6 @@ Règles :
 
 ## Environnement
 
-`.env` (ignoré par git) doit définir `DATABASE_URL` (chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`).
+`.env` (ignoré par git) doit définir `DATABASE_URL` (chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`). Facultatif : `SEUIL_TAXES_CENTS` (seuil de RM-17 en cents, 3000000 = 30 000 $ par défaut).
+
+Courriels (`src/lib/courriel.ts`, Resend) : `RESEND_API_KEY` (sans clé en développement, les courriels sont affichés dans la console; obligatoire en production), `COURRIEL_EXPEDITEUR` (facultatif, « Nom <adresse> »; par défaut `onboarding@resend.dev`) et `COURRIEL_LIVRAISON` (adresse du bénévole livreur, #73). Sans domaine vérifié dans Resend, les courriels ne peuvent être envoyés qu'à l'adresse du propriétaire du compte Resend.

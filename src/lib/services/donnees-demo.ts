@@ -43,8 +43,11 @@ function utilisateur(
 export const utilisateursDemo = {
   // Nouveau client : aucune adresse ni commande (montre les états vides)
   client: utilisateur("demo-client", "Bee", "McBee", "bee@exemple.com"),
-  // Client abonné aux Amis du Rûcher, avec adresse et historique
-  abonne: utilisateur("demo-abonne", "Lynda", "Tremblay", "lynda@exemple.com"),
+  // Jimmy (persona du cahier) : Ami du Rûcher, avec adresse et historique (comme dans prisma/seed.ts)
+  abonne: {
+    ...utilisateur("demo-abonne", "Jimmy", "Gagnon", "jimmy@exemple.com"),
+    telephone: "819-555-0147",
+  },
   admin: utilisateur("demo-admin", "Mathieu", "Admin", "admin@exemple.com", "ADMINISTRATEUR"),
 };
 
@@ -154,7 +157,10 @@ export const adressesDemo: Adresse[] = [
   {
     id: "demo-adresse-1",
     utilisateurId: utilisateursDemo.abonne.id,
-    ligne1: "15 rue des Pommiers",
+    prenom: "Jimmy",
+    nom: "Gagnon",
+    telephone: "819-555-0147",
+    ligne1: "42 boulevard Quévillon",
     ligne2: null,
     ville: "Lebel-sur-Quévillon",
     province: "QC",
@@ -165,6 +171,9 @@ export const adressesDemo: Adresse[] = [
   {
     id: "demo-adresse-2",
     utilisateurId: utilisateursDemo.admin.id,
+    prenom: "Bee",
+    nom: "McBee",
+    telephone: null,
     ligne1: "88 rue des Épinettes",
     ligne2: null,
     ville: "Lebel-sur-Quévillon",
@@ -177,43 +186,33 @@ export const adressesDemo: Adresse[] = [
 
 // ─── Commandes ───────────────────────────────────────────────────────────────
 
-function commande(
-  id: string,
-  numero: number,
-  jours: number,
-  sousTotalEnCents: number,
-  tpsEnCents: number,
-  tvqEnCents: number,
-): Commande {
-  return {
-    id,
-    numero,
+// Commande de Jimmy du seed : 1 miel barraté (15 $) + 2 caramels (7,50 $, taxables),
+// code AMIS10 (10 %) : rabais 3,00 $, TPS 0,68 $, TVQ 1,35 $ calculées sur 13,50 $ (RM-13).
+export const commandesDemo: Commande[] = [
+  {
+    id: "demo-commande-3",
+    numero: 3,
     utilisateurId: utilisateursDemo.abonne.id,
     adresseId: "demo-adresse-1",
-    codePromoId: null,
+    codePromoId: "demo-code-amis10",
     statut: "PAYEE",
-    livraisonNom: "Lynda Tremblay",
-    livraisonTelephone: "819-555-0123",
-    livraisonLigne1: "15 rue des Pommiers",
+    livraisonNom: "Jimmy Gagnon",
+    livraisonTelephone: "819-555-0147",
+    livraisonLigne1: "42 boulevard Quévillon",
     livraisonLigne2: null,
     livraisonVille: "Lebel-sur-Quévillon",
     livraisonCodePostal: "J0Y 1X0",
-    sousTotalEnCents,
-    rabaisEnCents: 0,
-    tpsEnCents,
-    tvqEnCents,
-    totalEnCents: sousTotalEnCents + tpsEnCents + tvqEnCents,
+    sousTotalEnCents: 3000,
+    rabaisEnCents: 300,
+    tpsEnCents: 68,
+    tvqEnCents: 135,
+    totalEnCents: 2903,
     stripeCheckoutSessionId: null,
     stripePaymentIntentId: null,
-    expireLe: ilYA(jours),
-    payeeLe: ilYA(jours),
-    creeLe: ilYA(jours),
-  };
-}
-
-export const commandesDemo: Commande[] = [
-  commande("demo-commande-12", 12, 3, 6000, 40, 80),
-  commande("demo-commande-7", 7, 40, 2600, 0, 0),
+    expireLe: ilYA(15),
+    payeeLe: ilYA(15),
+    creeLe: ilYA(15),
+  },
 ];
 
 // ─── Abonnement ──────────────────────────────────────────────────────────────
@@ -222,8 +221,8 @@ export const abonnementsDemo: Abonnement[] = [
   {
     id: "demo-abonnement-1",
     utilisateurId: utilisateursDemo.abonne.id,
-    stripeSubscriptionId: "sub_demo",
-    stripePriceId: "price_demo",
+    stripeSubscriptionId: "sub_seed_jimmy",
+    stripePriceId: "price_seed_amis_du_rucher",
     statut: "ACTIF",
     finPeriodeCourante: new Date(maintenant.getTime() + 20 * 24 * 60 * 60 * 1000),
     annuleFinPeriode: false,

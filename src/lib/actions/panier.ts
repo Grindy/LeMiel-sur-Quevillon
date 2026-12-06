@@ -18,7 +18,9 @@ export async function changerQuantite(produitId: string, quantite: number): Prom
   return ACTION_A_VENIR;
 }
 
-// Formulaire « Vous avez un code promo? » : champ « code » (RM-06, RM-10)
+// Formulaire « Vous avez un code promo? » : champ « code » (RM-06, RM-10).
+// Le code valide est enregistré dans Panier.codePromoId (un seul code à la fois, US-19),
+// puis recopié dans Commande.codePromoId au paiement.
 export async function appliquerCodePromo(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   void formData;
   return ACTION_A_VENIR;
