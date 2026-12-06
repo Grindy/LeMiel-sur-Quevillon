@@ -4,7 +4,7 @@ import Banniere from "../components/Banniere";
 import { obtenirSession } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Amis du Rûcher | Le-Miel-sur-Quévillon",
+  title: "Amis du Rûcher | LeMiel-sur-Quévillon",
 };
 
 export default async function AmisDuRucher() {
@@ -12,7 +12,7 @@ export default async function AmisDuRucher() {
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles du Miel-sur-Quévillon" />
+      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <section className="accueil-section">

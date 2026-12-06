@@ -264,7 +264,7 @@ flowchart LR
   Administrateur([Administrateur])
   Stripe([Stripe])
   Courriel([Service de courriel])
-  subgraph Miel Sur Quévillon
+  subgraph systeme [LeMiel-sur-Quévillon]
     UC01((Consulter le catalogue))
     UC02((Acheter des produits))
     UC04((Consulter mes achats))

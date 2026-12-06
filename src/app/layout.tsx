@@ -5,8 +5,8 @@ import { obtenirSession } from "@/lib/session";
 import "./globals.css";
 
 export const metadata = {
-  title: "Le-Miel-sur-Quévillon",
-  description: "Miel et produits de la ruche de Le-Miel-sur-Quévillon",
+  title: "LeMiel-sur-Quévillon",
+  description: "Miel et produits de la ruche de LeMiel-sur-Quévillon",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

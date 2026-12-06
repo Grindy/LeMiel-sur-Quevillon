@@ -4,7 +4,7 @@ Ce fichier fournit des indications à Claude Code (claude.ai/code) pour travaill
 
 ## Projet
 
-Site web transactionnel pour Le-Miel-sur-Quévillon, un organisme apicole à but non lucratif de Lebel-sur-Quévillon (Nord-du-Québec). Projet scolaire (Maisonneuve, Web transactionnel, A26) construit à partir d'un prototype d'une session précédente. Tous les textes de l'interface, identifiants, noms de classes CSS et commentaires sont en **français** — garder cette convention (ex. `entete`, `contenu`, `produits`, `texteGros`). La fiche de projet (personas, SWOT, etc.) se trouve dans `docs/Seance02_Fiche_Projet_v01.pdf` (protégée par mot de passe).
+Site web transactionnel pour LeMiel-sur-Quévillon, un organisme apicole à but non lucratif de Lebel-sur-Quévillon (Nord-du-Québec). Le nom de l'organisme s'écrit toujours **LeMiel-sur-Quévillon** (sans trait d'union entre « Le » et « Miel », avec l'accent); `LeMiel-sur-Quevillon` sans accent est seulement le nom technique du dépôt et du paquet npm. Projet scolaire (Maisonneuve, Web transactionnel, A26) construit à partir d'un prototype d'une session précédente. Tous les textes de l'interface, identifiants, noms de classes CSS et commentaires sont en **français** — garder cette convention (ex. `entete`, `contenu`, `produits`, `texteGros`). La fiche de projet (personas, SWOT, etc.) se trouve dans `docs/Seance02_Fiche_Projet_v01.pdf` (protégée par mot de passe).
 
 ## Commandes
 
