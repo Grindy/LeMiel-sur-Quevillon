@@ -23,6 +23,8 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
         {adresses.map((adresse) => (
           <div key={adresse.id} className="carte-blanche carte-adresse">
             <address>
+              {adresse.prenom} {adresse.nom}
+              <br />
               {adresse.ligne1}
               <br />
               {adresse.ville}

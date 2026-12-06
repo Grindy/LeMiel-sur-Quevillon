@@ -13,7 +13,7 @@ import { listerCommandes } from "@/lib/services/commandes";
 import { formaterPrix, libelleSaison } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "Mon panier | Le-Miel-sur-Quévillon",
+  title: "Mon panier | LeMiel-sur-Quévillon",
 };
 
 type PanierProps = {
@@ -30,7 +30,7 @@ export default async function Panier({ searchParams }: PanierProps) {
 
   return (
     <div className="accueil">
-      <Banniere src="/produits-banniere.jpg" alt="Les produits du Miel-sur-Quévillon" />
+      <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <div className="encadre-attention">

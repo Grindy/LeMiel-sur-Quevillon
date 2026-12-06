@@ -264,7 +264,7 @@ flowchart LR
   Administrateur([Administrateur])
   Stripe([Stripe])
   Courriel([Service de courriel])
-  subgraph Miel Sur Quévillon
+  subgraph systeme [LeMiel-sur-Quévillon]
     UC01((Consulter le catalogue))
     UC02((Acheter des produits))
     UC04((Consulter mes achats))
@@ -424,10 +424,10 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 2. **Étant donné** un webhook reçu deux fois, **quand** il est traité, **alors** le bénévole reçoit un seul reçu.
 
 **US-08 — Créer et publier des produits**
-1. **Étant donné** que je suis administrateur, **quand** je crée un produit avec un nom, quantité disponible, prix, format, statut taxable, description, saison, année et photo  **alors** il est enregistré en brouillon et je peux le publier.
+1. **Étant donné** que je suis administrateur, **quand** je crée un produit avec un nom, quantité disponible, prix, format, statut taxable, description, saison, année et photo  **alors** il est publié si la case « Publier immédiatement ce produit » est cochée, sinon il est enregistré en brouillon et je peux le publier plus tard.
 2. **Étant donné** que je suis administrateur, **quand** je consulte ma liste de produits, je peux activer la vente d'un produit brouillon **alors** son statut devient "en stock", il est affiché dans le catalogue et peut être acheté par les clients.
 3. **Étant donné** une quantité de stock de 0 ou moins, **quand** j'enregistre le nouveau produit, **alors** un message indique le champ invalide.
-4. **Étant donné** un statut taxable non spécifié, **quand** j'enregistre le nouveau produit, **alors** l'item est taxable par défaut.
+4. **Étant donné** un nouveau produit, **quand** j'ouvre le formulaire, **alors** la case « Appliquer les taxes? » est cochée par défaut et l'item est taxable si je ne la décoche pas (une case décochée rend le produit non taxable).
 5. **Étant donné** un nom vide, **quand** j'enregistre le nouveau produit, **alors** un message indique le champ invalide.
 6. **Étant donné** une description vide, **quand** j'enregistre le nouveau produit, **alors** un message indique le champ invalide.
 7. **Étant donné** un format vide, **quand** j'enregistre le nouveau produit, **alors** un message indique le champ invalide.
@@ -542,7 +542,7 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 | RM-14 | Un même événement Stripe (webhook) n'est traité qu'une seule fois. | Table `EvenementWebhook` |
 | RM-15 | Une commande est marquée payée uniquement à la réception d'un webhook dont la signature est valide. | Route Handler webhook |
 | RM-16 | Un produit non taxable (produit d'épicerie) a toujours une TPS et une TVQ de 0,00 $. | Fonction de calcul testée |
-| RM-17 | Aucune taxe n'est perçue tant que les ventes brutes payées de l'année civile, en incluant la commande en cours, ne dépassent pas 30 000 $. Le seuil est défini dans la variable d'environnement `SEUIL_TAXES_CENTS`. | Fonction de calcul testée |
+| RM-17 | Aucune taxe n'est perçue tant que les ventes brutes payées de l'année civile (1er janvier au 31 décembre, heure du Québec), en incluant la commande en cours, ne dépassent pas 30 000 $ : les taxes s'appliquent à toute la commande dès que ce total atteint 30 000,01 $. Les ventes brutes sont le sous-total moins le rabais des commandes payées, avant taxes ; les paiements d'abonnement seront ajoutés plus tard (#111). Le seuil est défini dans la variable d'environnement `SEUIL_TAXES_CENTS` (30 000 $ par défaut). Simplification retenue pour le projet : la loi se base plutôt sur les trimestres civils et exige l'inscription aux fichiers de la TPS et de la TVQ. | Fonction de calcul testée |
 
 ---
 
@@ -572,11 +572,11 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | Classe | Attributs |
 |---|---|
 | Utilisateur | `id`, `clerkId?` (unique), `prenom`, `nom`, `courriel` (unique), `telephone?`, `role: Role`, `stripeCustomerId?` (unique), `anonymiseLe?`, `creeLe`, `modifieLe` |
-| Adresse | `id`, `utilisateurId`, `ligne1`, `ligne2?`, `ville`, `province` (« QC »), `codePostal` (normalisé « J0Y 1X0 »), `parDefaut`, `creeLe` |
-| Panier | `id`, `utilisateurId` (unique), `creeLe`, `modifieLe` |
+| Adresse | `id`, `utilisateurId`, `prenom`, `nom` (destinataire), `telephone?`, `ligne1`, `ligne2?`, `ville`, `province` (« QC »), `codePostal` (normalisé « J0Y 1X0 »), `parDefaut`, `creeLe` |
+| Panier | `id`, `utilisateurId` (unique), `codePromoId?`, `creeLe`, `modifieLe` |
 | ProduitPanier | `panierId` + `produitId` (clé composée), `quantite`, `ajouteLe` |
 | Produit | `id`, `nom`, `description`, `format`, `prixEnCents`, `quantiteDisponible`, `saison: Saison`, `annee`, `imageUrl?`, `statutTaxe: StatutTaxe`, `statut: StatutProduit`, `epuiseLe?`, `creeLe`, `modifieLe` |
-| Commande | `id`, `numero` (auto-incrément, unique), `utilisateurId`, `adresseId?`, `codePromoId?`, `statut: StatutCommande`, `livraisonNom`, `livraisonTelephone`, `livraisonLigne1`, `livraisonLigne2?`, `livraisonVille`, `livraisonCodePostal`, `sousTotalEnCents`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents`, `totalEnCents`, `stripeCheckoutSessionId?` (unique), `stripePaymentIntentId?` (unique), `expireLe`, `payeeLe?`, `creeLe` |
+| Commande | `id`, `numero` (auto-incrément, unique), `utilisateurId`, `adresseId?`, `codePromoId?`, `statut: StatutCommande`, `livraisonNom`, `livraisonTelephone?`, `livraisonLigne1`, `livraisonLigne2?`, `livraisonVille`, `livraisonCodePostal`, `sousTotalEnCents`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents`, `totalEnCents`, `stripeCheckoutSessionId?` (unique), `stripePaymentIntentId?` (unique), `expireLe`, `payeeLe?`, `creeLe` |
 | LigneCommande | `id`, `commandeId`, `produitId`, `quantite`, `prixUnitaireEnCents`, `nomProduit`, `formatProduit`, `saison`, `annee`, `statutTaxe`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents` |
 | CodePromo | `id`, `code` (unique), `pourcentage`, `expireLe`, `utilisationsMax?`, `utilisations`, `reserveAmis`, `actif`, `creeLe` |
 | Abonnement | `id`, `utilisateurId` (unique), `stripeSubscriptionId` (unique), `stripePriceId`, `statut: StatutAbonnement`, `finPeriodeCourante`, `annuleFinPeriode`, `graceJusquA?`, `creeLe`, `modifieLe` |
@@ -596,6 +596,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | Produit — LigneCommande | Un produit apparaît dans 0..* lignes de commande ; une ligne réfère à exactement 1 produit. |
 | Utilisateur — Abonnement | Un utilisateur a 0..1 abonnement ; un abonnement appartient à exactement 1 utilisateur. |
 | CodePromo — Commande | Un code promo est appliqué à 0..* commandes ; une commande utilise 0..1 code promo. |
+| CodePromo — Panier | Un code promo est appliqué à 0..* paniers ; un panier a 0..1 code promo appliqué (recopié dans la commande au paiement). |
 
 `EvenementWebhook` n'a aucune relation : c'est un registre des événements Stripe déjà traités.
 
@@ -615,7 +616,8 @@ Les noms d'énumérations et leurs valeurs sont en français, comme le reste du 
 ### 9.4 Choix de modélisation
 
 - **Montants en cents** (`Int`) partout : aucun nombre à virgule pour l'argent.
-- **Snapshot** : `LigneCommande` copie le nom, le format, la saison, l'année, le statut de taxe et le prix unitaire du produit à l'achat (RM-07). `Commande` copie l'adresse et le téléphone de livraison : la commande reste lisible si l'adresse est modifiée ou supprimée.
+- **Snapshot** : `LigneCommande` copie le nom, le format, la saison, l'année, le statut de taxe et le prix unitaire du produit à l'achat (RM-07). `Commande` copie l'adresse, le nom du destinataire et le téléphone de livraison : la commande reste lisible si l'adresse est modifiée ou supprimée.
+- **Destinataire et téléphone sur l'adresse** : une adresse porte le prénom et le nom de la personne qui reçoit la livraison, qui peut différer du titulaire du compte. Le téléphone est facultatif (ni pour créer un compte ni pour commander) ; sans téléphone, le client est joint par le courriel de son compte.
 - **Taxes par ligne** : TPS, TVQ et rabais sont stockés sur chaque `LigneCommande` ; les totaux de `Commande` en sont la somme (RM-13). Le rapport annuel par produit (US-16) additionne directement les lignes, au cent près.
 - **Stock dans `Produit`** : `quantiteDisponible` est décrémentée dans la même transaction que la création de la commande (RM-01) et réaugmentée si la session expire (RM-02). `epuiseLe` sert à masquer un produit 30 jours après son épuisement (RM-11).
 - **Comptes obligatoires** : l'authentification est déléguée à Clerk (`clerkId`) ; aucun mot de passe n'est stocké chez nous. Client et Administrateur sont distingués par le champ `role` plutôt que par un héritage, plus simple en base relationnelle.

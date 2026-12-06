@@ -8,7 +8,7 @@ import { obtenirSession } from "@/lib/session";
 import { listerProduitsAdmin } from "@/lib/services/produits";
 
 export const metadata: Metadata = {
-  title: "Administration | Le-Miel-sur-Quévillon",
+  title: "Administration | LeMiel-sur-Quévillon",
 };
 
 export default async function Admin() {
@@ -22,7 +22,7 @@ export default async function Admin() {
 
   return (
     <div className="accueil">
-      <Banniere src="/produits-banniere.jpg" alt="Les produits du Miel-sur-Quévillon" />
+      <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <TableauDeBord produits={produits} />
