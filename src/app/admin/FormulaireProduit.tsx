@@ -2,6 +2,7 @@
 
 import type { Produit } from "@prisma/client";
 import { creerProduit, modifierProduit } from "@/lib/actions/admin";
+import { ANNEE_MINIMALE } from "@/lib/produit";
 import Formulaire from "../components/Formulaire";
 
 const saisons = [
@@ -41,7 +42,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
         <input
           name="prixUnitaire"
           type="number"
-          min="0"
+          min="0.01"
           step="0.01"
           defaultValue={produit ? (produit.prixEnCents / 100).toFixed(2) : undefined}
           required
@@ -49,7 +50,14 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
       </label>
       <label className="champ">
         Année
-        <input name="annee" type="number" min="2020" defaultValue={produit?.annee ?? new Date().getFullYear()} required />
+        <input
+          name="annee"
+          type="number"
+          min={ANNEE_MINIMALE}
+          max={new Date().getFullYear()}
+          defaultValue={produit?.annee ?? new Date().getFullYear()}
+          required
+        />
       </label>
       <label className="champ">
         Format
@@ -57,7 +65,14 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
       </label>
       <label className="champ">
         Quantité disponible
-        <input name="quantiteDisponible" type="number" min="0" defaultValue={produit?.quantiteDisponible} required />
+        {/* Création : au moins 1 exemplaire (US-08); modification : 0 permis (stock épuisé) */}
+        <input
+          name="quantiteDisponible"
+          type="number"
+          min={enModification ? 0 : 1}
+          defaultValue={produit?.quantiteDisponible}
+          required
+        />
       </label>
       <label className="champ champ-large">
         Description
