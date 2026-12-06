@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { ORGANISME } from "@/lib/organisme";
 
-const COURRIEL_CONTACT = "lemielsurquevillon@mail.com";
+const COURRIEL_CONTACT = ORGANISME.courriel;
 
 type FooterProps = {
   estAdmin: boolean; // un administrateur connecté voit le bouton « Administrer »

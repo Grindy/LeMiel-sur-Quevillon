@@ -8,6 +8,7 @@ import "server-only";
 import type { Utilisateur } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { estAmiDuRucher } from "./abonnement";
 import { etatDemo } from "./mode-demo";
 import { prisma } from "./prisma";
 import { abonnementsDemo, utilisateursDemo } from "./services/donnees-demo";
@@ -31,8 +32,8 @@ export async function obtenirSession(): Promise<Session | null> {
   if (!utilisateur) return null;
 
   const abonnement = await prisma.abonnement.findUnique({ where: { utilisateurId: utilisateur.id } });
-  // À remplacer par la vraie règle (#76 estAmiDuRucher : actif ou en période de grâce)
-  const estAbonne = abonnement?.statut === "ACTIF";
+  // Ami du Rûcher valide : actif ou en période de grâce (RM-05, RM-06)
+  const estAbonne = estAmiDuRucher(abonnement);
 
   return { utilisateur, estAbonne, estAdmin: utilisateur.role === "ADMINISTRATEUR" };
 }
@@ -50,9 +51,8 @@ function sessionDemo(etat: NonNullable<ReturnType<typeof etatDemo>>): Session | 
   if (etat === "invite") return null;
 
   const utilisateur = utilisateursDemo[etat];
-  const estAbonne = abonnementsDemo.some(
-    (a) => a.utilisateurId === utilisateur.id && a.statut === "ACTIF",
-  );
+  // Ami du Rûcher valide : actif ou en période de grâce (RM-05, RM-06)
+  const estAbonne = estAmiDuRucher(abonnementsDemo.find((a) => a.utilisateurId === utilisateur.id));
 
   return { utilisateur, estAbonne, estAdmin: utilisateur.role === "ADMINISTRATEUR" };
 }

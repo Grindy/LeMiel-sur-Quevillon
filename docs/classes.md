@@ -27,6 +27,9 @@ classDiagram
   class Adresse {
     -String id
     -String utilisateurId
+    -String prenom
+    -String nom
+    -String? telephone
     -String ligne1
     -String? ligne2
     -String ville
@@ -40,6 +43,7 @@ classDiagram
   class Panier {
     -String id
     -String utilisateurId
+    -String? codePromoId
     -DateTime creeLe
     -DateTime modifieLe
     +prixTotalEnCents() Int
@@ -85,7 +89,7 @@ classDiagram
     -String? codePromoId
     -StatutCommande statut
     -String livraisonNom
-    -String livraisonTelephone
+    -String? livraisonTelephone
     -String livraisonLigne1
     -String? livraisonLigne2
     -String livraisonVille
@@ -210,6 +214,7 @@ classDiagram
   Produit "1" <-- "0..*" LigneCommande : 1 — 0..*
   Utilisateur "1" -- "0..1" Abonnement : 1 — 0..1
   CodePromo "0..1" <-- "0..*" Commande : 0..1 — 0..*
+  CodePromo "0..1" <-- "0..*" Panier : 0..1 — 0..*
 ```
 
 `EvenementWebhook` n'a pas de relation : c'est un registre des événements Stripe déjà traités (RM-14).

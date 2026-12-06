@@ -5,7 +5,8 @@
 
 import { ACTION_A_VENIR, type EtatAction } from "./etat";
 
-// Champs : prenom, nom, numeroCivique, rue, ville, codePostal
+// Champs : prenom, nom (destinataire → Adresse.prenom/nom), numeroCivique, rue (→ ligne1), ville,
+// codePostal, telephone (facultatif → Adresse.telephone, chaîne vide = null)
 export async function ajouterAdresse(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   void formData;
   return ACTION_A_VENIR;

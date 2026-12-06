@@ -10,7 +10,7 @@ import { listerCommandes } from "@/lib/services/commandes";
 import { formaterDate, formaterPrix } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "Mon compte | Le-Miel-sur-Quévillon",
+  title: "Mon compte | LeMiel-sur-Quévillon",
 };
 
 export default async function Compte() {
@@ -26,7 +26,7 @@ export default async function Compte() {
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles du Miel-sur-Quévillon" />
+      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <p className="texte-centre">

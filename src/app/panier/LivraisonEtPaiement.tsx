@@ -24,7 +24,7 @@ export default function LivraisonEtPaiement({ adresses }: { adresses: Adresse[] 
         <select id="choix-adresse" value={choix} onChange={(e) => setChoix(e.target.value)}>
           {adresses.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.ligne1}, {a.ville}
+              {a.prenom} {a.nom}, {a.ligne1}, {a.ville}
             </option>
           ))}
           <option value={NOUVELLE}>
@@ -34,6 +34,8 @@ export default function LivraisonEtPaiement({ adresses }: { adresses: Adresse[] 
 
         {adresseChoisie && (
           <address>
+            {adresseChoisie.prenom} {adresseChoisie.nom}
+            <br />
             {adresseChoisie.ligne1}
             <br />
             {adresseChoisie.ville}
