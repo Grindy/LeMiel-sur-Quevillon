@@ -4,6 +4,7 @@ import { SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
 import GestionAdresses from "./GestionAdresses";
+import InfosPersonnelles from "./InfosPersonnelles";
 import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
@@ -34,21 +35,17 @@ export default async function Compte() {
           enregistrées dans votre compte.
         </p>
 
-        {/* Informations personnelles (US-26) : lecture seule; la modification arrive avec #92 */}
+        {/* Informations personnelles (US-26) : affichage et modification (#92) */}
         <section className="accueil-section">
           <h2 className="accueil-titre">Vos informations</h2>
-          <div className="accueil-boite">
-            <dl className="carte-blanche infos-personnelles">
-              <dt>Prénom</dt>
-              <dd>{utilisateur.prenom || "Non renseigné"}</dd>
-              <dt>Nom</dt>
-              <dd>{utilisateur.nom || "Non renseigné"}</dd>
-              <dt>Courriel</dt>
-              <dd>{utilisateur.courriel}</dd>
-              <dt>Téléphone</dt>
-              <dd>{utilisateur.telephone ?? "Non renseigné"}</dd>
-            </dl>
-          </div>
+          <InfosPersonnelles
+            infos={{
+              prenom: utilisateur.prenom,
+              nom: utilisateur.nom,
+              courriel: utilisateur.courriel,
+              telephone: utilisateur.telephone,
+            }}
+          />
         </section>
 
         <section className="accueil-section">
