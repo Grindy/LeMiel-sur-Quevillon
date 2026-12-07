@@ -2,7 +2,8 @@
 
 import type { Adresse } from "@prisma/client";
 import { Settings, Star, X } from "lucide-react";
-import { useActionState, useState } from "react";
+import type { FormEvent } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { definirAdresseParDefaut, modifierAdresse, supprimerAdresse } from "@/lib/actions/adresses";
 import type { EtatAction } from "@/lib/actions/etat";
 import BoiteMessages from "../components/BoiteMessages";
@@ -34,6 +35,16 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
     },
     null,
   );
+
+  // React vide un <form action={…}> après chaque envoi, même quand l'action renvoie une erreur :
+  // la saisie du formulaire de modification serait perdue. Comme dans Formulaire, on l'envoie
+  // nous-mêmes (onSubmit); l'attribut action reste pour l'envoi avant le chargement du JavaScript.
+  function soumettreModification(evenement: FormEvent<HTMLFormElement>) {
+    evenement.preventDefault();
+    const bouton = (evenement.nativeEvent as SubmitEvent).submitter;
+    const donnees = new FormData(evenement.currentTarget, bouton);
+    startTransition(() => actionAdresses(donnees));
+  }
 
   return (
     <>
@@ -113,6 +124,7 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
           <form
             key={adresseModifiee.id}
             action={actionAdresses}
+            onSubmit={soumettreModification}
             className="bloc-ambre formulaire-simple"
             aria-busy={enCours}
           >
