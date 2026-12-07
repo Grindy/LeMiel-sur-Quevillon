@@ -12,7 +12,8 @@
     "courriel:essai": "tsx --conditions=react-server scripts/essai-courriel.ts",
     "admin:promouvoir": "tsx --conditions=react-server scripts/promouvoir-admin.ts",
     "stripe:essai": "tsx --conditions=react-server scripts/essai-stripe.ts",
-    "stripe:ecouter": "stripe listen --events checkout.session.completed,checkout.session.expired,invoice.paid,invoice.payment_failed,customer.subscription.updated,customer.subscription.deleted,charge.refunded --forward-to localhost:3000/api/webhooks/stripe"
+    "stripe:ecouter": "tsx --conditions=react-server scripts/ecouter-stripe.ts",
+    "stripe:declencher": "tsx --conditions=react-server scripts/declencher-stripe.ts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.29.2",
