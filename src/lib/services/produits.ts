@@ -1,26 +1,39 @@
 import "server-only";
 
 import type { Produit } from "@prisma/client";
-import { produitsDemo, ventesDemo } from "./donnees-demo";
+import { prisma } from "@/lib/prisma";
+import { filtreCatalogue } from "@/lib/catalogue";
+import { anneeCivile, bornesAnneeCivile } from "@/lib/taxes";
 
 export type ProduitAdmin = Produit & { ventes: number };
 
-// Produits visibles dans le catalogue (RM-11) : EN_STOCK, plus EPUISE depuis 30 jours ou moins;
-// jamais les BROUILLON.
-// À brancher sur Prisma (branche CRUD, #33).
+// Produits visibles dans le catalogue (RM-11, voir filtreCatalogue) : EN_STOCK, plus EPUISE depuis
+// 30 jours ou moins; jamais les BROUILLON. Ordre de création (celui du seed et de la maquette).
 export async function listerProduitsCatalogue(): Promise<Produit[]> {
-  const limite = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  return produitsDemo.filter(
-    (p) =>
-      p.statut === "EN_STOCK" ||
-      (p.statut === "EPUISE" && p.epuiseLe !== null && p.epuiseLe.getTime() >= limite),
-  );
+  return prisma.produit.findMany({
+    where: filtreCatalogue(),
+    orderBy: { creeLe: "asc" },
+  });
 }
 
-// Tous les produits, avec les ventes de l'année, triés par quantité disponible (maquette admin).
-// À brancher sur Prisma (branche CRUD, #46 et #86).
-export async function listerProduitsAdmin(): Promise<ProduitAdmin[]> {
-  return produitsDemo
-    .map((p) => ({ ...p, ventes: ventesDemo[p.id] ?? 0 }))
-    .sort((a, b) => b.quantiteDisponible - a.quantiteDisponible);
+// Tous les produits (brouillons compris), avec les ventes de l'année, triés par quantité disponible
+// (maquette admin, #46).
+export async function listerProduitsAdmin(maintenant: Date = new Date()): Promise<ProduitAdmin[]> {
+  const [produits, ventes] = await Promise.all([
+    prisma.produit.findMany({ orderBy: [{ quantiteDisponible: "desc" }, { nom: "asc" }] }),
+    quantitesVenduesAnnee(anneeCivile(maintenant)),
+  ]);
+  return produits.map((p) => ({ ...p, ventes: ventes.get(p.id) ?? 0 }));
+}
+
+// Exemplaires vendus par produit pendant l'année civile : lignes des commandes PAYEE seulement
+// (même règle que ventesBrutesAnnee). Le rapport détaillé des ventes reste à faire (#86).
+async function quantitesVenduesAnnee(annee: number): Promise<Map<string, number>> {
+  const { debut, fin } = bornesAnneeCivile(annee);
+  const groupes = await prisma.ligneCommande.groupBy({
+    by: ["produitId"],
+    where: { commande: { statut: "PAYEE", payeeLe: { gte: debut, lt: fin } } },
+    _sum: { quantite: true },
+  });
+  return new Map(groupes.map((g) => [g.produitId, g._sum.quantite ?? 0]));
 }

@@ -94,7 +94,10 @@ Changer le Status selon le flux **Backlog → Ready → In progress → In revie
 
 ```bash
 gh project item-edit --project-id $PROJET --id <ITEM_ID> --field-id $STATUS --single-select-option-id <STATUT>
+gh issue edit N --repo Grindy/LeMiel-sur-Quevillon --add-assignee @me
 ```
+
+**Toujours** assigner la tâche au membre qui la fait progresser (voir Conventions). `@me` est le compte connecté à `gh` (`gh api user --jq .login`); si le travail est fait pour un autre membre, utiliser son login (voir Membres).
 
 ### Fermer une tâche
 
@@ -110,6 +113,7 @@ Une PR qui contient `Closes #N` dans sa description ferme l'issue automatiquemen
 - Titres et descriptions en **français**; titres préfixés comme les commits (`feat:`, `fix:`, `docs:`, `chore:`).
 - Nouvelle tâche → **Backlog**, sauf indication contraire.
 - Au début d'un travail sur une tâche → **In progress**; quand la PR est ouverte → **In review** et mettre `Closes #N` dans la description de la PR; à la fusion → **Done**.
+- **Assignation (obligatoire)** : à chaque changement de colonne lié au travail d'un membre (Ready, In progress, In review, Done), ajouter ce membre aux assignés de l'issue (`--add-assignee`, jamais `--remove-assignee` sans demande), pour savoir qui a travaillé sur quelle fonctionnalité. Indiquer l'assigné dans la réponse à l'utilisateur.
 - Toujours confirmer avec l'utilisateur avant de fermer une tâche qui n'a pas de PR fusionnée.
 - Ne jamais supprimer un élément (`gh project item-delete`, `gh issue delete`) sans demande explicite.
 - Après une création ou modification, donner à l'utilisateur le numéro et le lien de l'issue.

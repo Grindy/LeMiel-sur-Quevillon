@@ -734,6 +734,19 @@ h2 {
   align-items: flex-start;
 }
 
+/* Le texte prend toute la largeur restante, même avec une description courte : le sélecteur de
+   quantité et le bouton panier restent ainsi alignés à droite de la card */
+.carte-produit .boite-image-texte {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .carte-produit .boite-image-texte {
+    width: 100%;
+  }
+}
+
 .badge-epuise {
   position: absolute;
   top: -0.75rem;
