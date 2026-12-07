@@ -17,6 +17,9 @@ export default async function Produits() {
       <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
+        {produits.length === 0 && (
+          <div className="carte-blanche">Aucun produit n&apos;est offert pour le moment.</div>
+        )}
         {produits.map((produit) => {
           const epuise = produit.statut === "EPUISE" || produit.quantiteDisponible === 0;
 
