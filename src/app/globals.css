@@ -1091,3 +1091,19 @@ h2 {
     grid-column: span 1;
   }
 }
+
+/* ---------- Adresse par défaut (US-25) ---------- */
+
+/* Mention « Par défaut » avec une étoile pleine, à gauche des boutons de la card d'adresse */
+.adresse-par-defaut {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.etoile-pleine {
+  color: var(--color-ambre);
+  fill: var(--color-ambre);
+}

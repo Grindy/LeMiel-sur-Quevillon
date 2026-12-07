@@ -11,8 +11,22 @@ const NOUVELLE = "nouvelle";
 // Section du panier pour un utilisateur connecté (encadrée en bleu sur la maquette, sans bordure à l'écran) : choix de l'adresse,
 // ajout d'une adresse et bouton de paiement.
 export default function LivraisonEtPaiement({ adresses }: { adresses: Adresse[] }) {
-  // Sans adresse enregistrée, le formulaire d'ajout est affiché par défaut (post-it de la maquette)
+  // L'adresse par défaut est la première de la liste (listerAdresses) : elle est présélectionnée (#57).
+  // Sans adresse enregistrée, le formulaire d'ajout est affiché par défaut (post-it de la maquette).
   const [choix, setChoix] = useState(adresses[0]?.id ?? NOUVELLE);
+
+  // Après l'ajout d'une adresse, la liste reçue du serveur contient une nouvelle adresse :
+  // on la sélectionne (état ajusté pendant le rendu, sans useEffect)
+  const [idsConnus, setIdsConnus] = useState(adresses.map((a) => a.id).join());
+  const idsActuels = adresses.map((a) => a.id).join();
+  if (idsActuels !== idsConnus) {
+    setIdsConnus(idsActuels);
+    const anciens = new Set(idsConnus.split(","));
+    const nouvelle = adresses.find((a) => !anciens.has(a.id));
+    if (nouvelle && choix === NOUVELLE) setChoix(nouvelle.id);
+    // L'adresse choisie a été supprimée ailleurs : revenir à l'adresse par défaut
+    else if (choix !== NOUVELLE && !adresses.some((a) => a.id === choix)) setChoix(adresses[0]?.id ?? NOUVELLE);
+  }
   const adresseChoisie = adresses.find((a) => a.id === choix);
 
   return (

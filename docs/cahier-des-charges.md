@@ -471,6 +471,7 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 5. **Étant donné** une adresse par défaut, **quand** j'ouvre mon panier, **alors** elle est présélectionnée comme adresse de livraison.
 6. **Étant donné** une adresse utilisée par une commande passée, **quand** je la modifie ou la supprime, **alors** la commande conserve l'adresse copiée au moment de l'achat (RM-07).
 7. **Étant donné** l'identifiant d'une adresse d'un autre client, **quand** j'essaie de la consulter, de la modifier ou de la supprimer, **alors** l'action est refusée (RM-08).
+8. **Étant donné** plusieurs adresses, **quand** je supprime mon adresse par défaut, **alors** la plus récente des adresses restantes devient mon adresse par défaut.
 
 **US-16 — Voir les revenus de l'année combinés et par produit**
 1. **Étant donné** la fin de l'année 2026, **quand** je sors les statistiques de ventes pour l'année, **alors** je vois un rapport sous forme de liste détaillant sur chaque ligne le nom du produit, son format, le nombre vendu pour l'année, le prix unitaire, le prix total brut de tous les exemplaires vendus, si applicable la TPS et la TVQ appliquée au prix total brut de tous les exemplaires vendus. La dernière ligne donne le total des taxes récoltées pour la TPS et la TVQ ainsi que le total brut de tous les produits vendus dans l'année en dollars.
