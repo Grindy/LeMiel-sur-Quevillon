@@ -1,21 +1,141 @@
 "use server";
 
-// Actions du panier — VIDES pour l'instant (branche CRUD : #53, #54, #100).
-// Rappel : le prix est toujours recalculé côté serveur (RM-12), le stock vérifié (RM-01, RM-11).
+// Actions du panier (US-02 #53, US-10 #54). Chacune vérifie la session côté serveur et ne touche
+// qu'au panier de l'utilisateur connecté. Le stock est vérifié à chaque ajout ou hausse de quantité
+// (RM-11), mais pas réservé : la réservation se fait à la création de la commande (RM-01, #59).
+// Le prix n'est jamais lu du navigateur : il est relu dans la BD au calcul du récapitulatif (RM-12).
+// Panier d'un invité (témoin) : #120. En attendant, l'invité est invité à se connecter.
 
+import { revalidatePath } from "next/cache";
+import { lireQuantite, MESSAGE_QUANTITE_INVALIDE, verifierQuantitePanier } from "@/lib/panier";
+import { prisma } from "@/lib/prisma";
+import { obtenirSession } from "@/lib/session";
 import { ACTION_A_VENIR, type EtatAction } from "./etat";
 
-// Formulaire d'une card du catalogue : champs « produitId » et « quantite »
-export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  void formData;
-  return ACTION_A_VENIR;
+const NON_CONNECTE: EtatAction = {
+  ok: false,
+  message: "Connectez-vous ou créez un compte pour ajouter des produits à votre panier.",
+};
+const ERREUR_PANIER: EtatAction = {
+  ok: false,
+  message: "Le panier n'a pas pu être mis à jour. Veuillez réessayer.",
+};
+
+function lireProduitId(valeur: unknown): string | null {
+  return typeof valeur === "string" && valeur !== "" ? valeur : null;
 }
 
-// Appelée par le sélecteur de quantité d'une ligne du panier
+// Formulaire d'une card du catalogue : champs « produitId » et « quantite ».
+// La quantité s'ajoute à celle déjà dans le panier; le total ne peut dépasser le stock (#54).
+export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const session = await obtenirSession();
+  if (!session) return NON_CONNECTE;
+  const utilisateurId = session.utilisateur.id;
+
+  const produitId = lireProduitId(formData.get("produitId"));
+  const quantite = lireQuantite(formData.get("quantite"), 1);
+  if (!produitId || quantite === null) return { ok: false, message: MESSAGE_QUANTITE_INVALIDE };
+
+  try {
+    const etat = await prisma.$transaction(async (tx): Promise<EtatAction> => {
+      const produit = await tx.produit.findUnique({
+        where: { id: produitId },
+        select: { nom: true, statut: true, quantiteDisponible: true },
+      });
+      const panier = await tx.panier.upsert({
+        where: { utilisateurId },
+        create: { utilisateurId },
+        update: {},
+        select: { id: true },
+      });
+      const ligne = await tx.produitPanier.findUnique({
+        where: { panierId_produitId: { panierId: panier.id, produitId } },
+        select: { quantite: true },
+      });
+
+      const verification = verifierQuantitePanier(produit, (ligne?.quantite ?? 0) + quantite);
+      // Un produit introuvable est refusé ici (verifierQuantitePanier)
+      if (!verification.succes) return { ok: false, message: verification.message };
+
+      await tx.produitPanier.upsert({
+        where: { panierId_produitId: { panierId: panier.id, produitId } },
+        create: { panierId: panier.id, produitId, quantite: verification.quantite },
+        update: { quantite: verification.quantite },
+      });
+      return { ok: true, message: `${quantite} × « ${produit?.nom} » ajouté au panier.` };
+    });
+    if (etat?.ok) revalidatePath("/panier");
+    return etat;
+  } catch (erreur) {
+    console.error("Ajout au panier impossible :", erreur);
+    return ERREUR_PANIER;
+  }
+}
+
+// Sélecteur de quantité d'une ligne du panier. 0 retire la ligne. Une baisse est toujours permise
+// (même si le produit est devenu épuisé); une hausse est vérifiée selon le stock (#54).
 export async function changerQuantite(produitId: string, quantite: number): Promise<EtatAction> {
-  void produitId;
-  void quantite;
-  return ACTION_A_VENIR;
+  const session = await obtenirSession();
+  if (!session) return NON_CONNECTE;
+
+  const id = lireProduitId(produitId);
+  const nouvelle = lireQuantite(quantite, 0);
+  if (!id || nouvelle === null) return { ok: false, message: MESSAGE_QUANTITE_INVALIDE };
+  if (nouvelle === 0) return retirerDuPanier(id);
+
+  try {
+    const etat = await prisma.$transaction(async (tx): Promise<EtatAction> => {
+      // Filtre sur le panier de l'utilisateur connecté : jamais la ligne d'un autre client
+      const ligne = await tx.produitPanier.findFirst({
+        where: { produitId: id, panier: { utilisateurId: session.utilisateur.id } },
+        select: {
+          panierId: true,
+          quantite: true,
+          produit: { select: { statut: true, quantiteDisponible: true } },
+        },
+      });
+      if (!ligne) return { ok: false, message: "Ce produit n'est pas dans votre panier." };
+
+      if (nouvelle > ligne.quantite) {
+        const verification = verifierQuantitePanier(ligne.produit, nouvelle);
+        if (!verification.succes) return { ok: false, message: verification.message };
+      }
+
+      await tx.produitPanier.update({
+        where: { panierId_produitId: { panierId: ligne.panierId, produitId: id } },
+        data: { quantite: nouvelle },
+      });
+      return { ok: true, message: "La quantité est modifiée." };
+    });
+    if (etat?.ok) revalidatePath("/panier");
+    return etat;
+  } catch (erreur) {
+    console.error("Changement de quantité impossible :", erreur);
+    return ERREUR_PANIER;
+  }
+}
+
+// Bouton ✕ d'une ligne du panier
+export async function retirerDuPanier(produitId: string): Promise<EtatAction> {
+  const session = await obtenirSession();
+  if (!session) return NON_CONNECTE;
+
+  const id = lireProduitId(produitId);
+  if (!id) return { ok: false, message: "Ce produit n'est pas dans votre panier." };
+
+  try {
+    // deleteMany filtré sur le panier de l'utilisateur connecté (jamais celui d'un autre client)
+    const { count } = await prisma.produitPanier.deleteMany({
+      where: { produitId: id, panier: { utilisateurId: session.utilisateur.id } },
+    });
+    if (count === 0) return { ok: false, message: "Ce produit n'est pas dans votre panier." };
+  } catch (erreur) {
+    console.error("Retrait du panier impossible :", erreur);
+    return ERREUR_PANIER;
+  }
+
+  revalidatePath("/panier");
+  return { ok: true, message: "Le produit est retiré du panier." };
 }
 
 // Formulaire « Vous avez un code promo? » : champ « code » (RM-06, RM-10).

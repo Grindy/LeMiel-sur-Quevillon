@@ -73,6 +73,7 @@ export default async function Panier({ searchParams }: PanierProps) {
                           <td>{produit.format}</td>
                           <td>
                             <QuantitePanier
+                              key={`${produit.id}-${quantite}`}
                               produitId={produit.id}
                               nomProduit={produit.nom}
                               quantite={quantite}
