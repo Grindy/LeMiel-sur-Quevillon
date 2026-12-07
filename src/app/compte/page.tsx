@@ -4,10 +4,11 @@ import { SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
 import GestionAdresses from "./GestionAdresses";
+import InfosPersonnelles from "./InfosPersonnelles";
 import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
-import { formaterDate, formaterPrix } from "@/lib/format";
+import { formaterDate, formaterPrix, libelleStatutCommande } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Mon compte | LeMiel-sur-Quévillon",
@@ -34,6 +35,19 @@ export default async function Compte() {
           enregistrées dans votre compte.
         </p>
 
+        {/* Informations personnelles (US-26) : affichage et modification (#92) */}
+        <section className="accueil-section">
+          <h2 className="accueil-titre">Vos informations</h2>
+          <InfosPersonnelles
+            infos={{
+              prenom: utilisateur.prenom,
+              nom: utilisateur.nom,
+              courriel: utilisateur.courriel,
+              telephone: utilisateur.telephone,
+            }}
+          />
+        </section>
+
         <section className="accueil-section">
           <h2 className="accueil-titre">Vos adresses</h2>
           <GestionAdresses adresses={adresses} />
@@ -54,14 +68,19 @@ export default async function Compte() {
                     <tr>
                       <th scope="col">Date</th>
                       <th scope="col">Commande</th>
+                      <th scope="col" className="nombre">Produits</th>
+                      <th scope="col">Statut</th>
                       <th scope="col" className="nombre">Total</th>
                     </tr>
                   </thead>
                   <tbody>
+                    {/* Toutes les commandes, de la plus récente à la plus ancienne (US-27, #93) */}
                     {commandes.map((c) => (
                       <tr key={c.id}>
                         <td>{formaterDate(c.creeLe)}</td>
                         <td>#{c.numero}</td>
+                        <td className="nombre">{c.nombreProduits}</td>
+                        <td>{libelleStatutCommande(c.statut)}</td>
                         <td className="nombre">{formaterPrix(c.totalEnCents)}</td>
                       </tr>
                     ))}
@@ -72,23 +91,39 @@ export default async function Compte() {
           </div>
         </section>
 
-        {/* Affiché seulement aux Amis du Rûcher; le portail Stripe sera branché plus tard (#81) */}
-        {estAbonne && (
-          <section>
-            <div className="bloc-ambre bloc-abonne">
-              <div>
-                <p>
-                  LeMiel-sur-Quévillon est très heureuse de vous compter parmi ses bienfaiteurs via
-                  le programme des Amis du Rûcher.
-                </p>
-                <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
-              </div>
-              <button type="button" className="btn-action">
-                Gérer mon abonnement
-              </button>
-            </div>
-          </section>
-        )}
+        {/* État de l'abonnement (US-26) : un Ami du Rûcher gère son abonnement (portail Stripe,
+            branché plus tard avec #81); les autres sont invités à le devenir */}
+        <section>
+          <div className="bloc-ambre bloc-abonne">
+            {estAbonne ? (
+              <>
+                <div>
+                  <p>
+                    LeMiel-sur-Quévillon est très heureuse de vous compter parmi ses bienfaiteurs
+                    via le programme des Amis du Rûcher.
+                  </p>
+                  <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
+                </div>
+                <button type="button" className="btn-action">
+                  Gérer mon abonnement
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <p>
+                    Vous n&apos;êtes pas encore un Ami du Rûcher. Pour 3,00 $ par mois, soutenez
+                    l&apos;apiculture dans le Nord-du-Québec et recevez nos nouvelles et offres
+                    exclusives.
+                  </p>
+                </div>
+                <Link href="/amis-du-rucher" className="btn-action">
+                  Devenir un Ami du Rûcher
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
 
         {/* Ferme la session Clerk et revient à l'accueil */}
         <div className="texte-centre">

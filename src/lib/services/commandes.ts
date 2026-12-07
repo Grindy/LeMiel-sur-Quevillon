@@ -1,12 +1,22 @@
 import "server-only";
 
 import type { Commande } from "@prisma/client";
-import { commandesDemo } from "./donnees-demo";
+import { prisma } from "@/lib/prisma";
 
-// Toutes les commandes de l'utilisateur, de la plus récente à la plus ancienne (US-27).
-// À brancher sur Prisma (branche CRUD, #93).
-export async function listerCommandes(utilisateurId: string): Promise<Commande[]> {
-  return commandesDemo
-    .filter((c) => c.utilisateurId === utilisateurId)
-    .sort((a, b) => b.creeLe.getTime() - a.creeLe.getTime());
+// Commande de l'historique avec le nombre de produits achetés (somme des quantités des lignes)
+export type CommandeResume = Commande & { nombreProduits: number };
+
+// Toutes les commandes de l'utilisateur, de la plus récente à la plus ancienne, quel que soit leur
+// statut (US-27, #93). Seules ses propres commandes sont lues (RM-08).
+export async function listerCommandes(utilisateurId: string): Promise<CommandeResume[]> {
+  const commandes = await prisma.commande.findMany({
+    where: { utilisateurId },
+    orderBy: { creeLe: "desc" },
+    include: { lignes: { select: { quantite: true } } },
+  });
+
+  return commandes.map(({ lignes, ...commande }) => ({
+    ...commande,
+    nombreProduits: lignes.reduce((total, ligne) => total + ligne.quantite, 0),
+  }));
 }

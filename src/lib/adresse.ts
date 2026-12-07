@@ -48,7 +48,8 @@ export function normaliserTelephone(valeur: string): string | null {
 
 // Texte requis : espaces au début et à la fin retirés, espaces multiples réduits à un seul.
 // « feminin » accorde le message : « La rue est requise. »
-const texteRequis = (libelle: string, longueurMax: number, feminin = false) => {
+// Aussi utilisé par les informations personnelles (src/lib/infos-personnelles.ts, US-26).
+export const texteRequis = (libelle: string, longueurMax: number, feminin = false) => {
   const requis = `${libelle} est ${feminin ? "requise" : "requis"}.`;
   return z
     .string({ error: requis })
@@ -60,6 +61,22 @@ const texteRequis = (libelle: string, longueurMax: number, feminin = false) => {
         .max(longueurMax, `${libelle} ne doit pas dépasser ${longueurMax} caractères.`),
     );
 };
+
+// Téléphone facultatif : champ absent ou vide → null; sinon 10 chiffres, enregistré « 819-555-0123 ».
+// Aussi utilisé par les informations personnelles (Utilisateur.telephone, US-26).
+export const telephoneFacultatif = z
+  .string()
+  .optional()
+  .transform((valeur, contexte) => {
+    const texte = valeur?.trim() ?? "";
+    if (texte === "") return null;
+    const normalise = normaliserTelephone(texte);
+    if (normalise === null) {
+      contexte.addIssue({ code: "custom", message: "Le téléphone doit contenir 10 chiffres (ex. 819-555-0123)." });
+      return z.NEVER;
+    }
+    return normalise;
+  });
 
 export const schemaAdresse = z
   .object({
@@ -83,20 +100,7 @@ export const schemaAdresse = z
         return normalise;
       })
       .refine((codePostal) => codePostal === CODE_POSTAL_LIVRAISON, MESSAGE_HORS_ZONE),
-    // Facultatif : champ absent ou vide → null
-    telephone: z
-      .string()
-      .optional()
-      .transform((valeur, contexte) => {
-        const texte = valeur?.trim() ?? "";
-        if (texte === "") return null;
-        const normalise = normaliserTelephone(texte);
-        if (normalise === null) {
-          contexte.addIssue({ code: "custom", message: "Le téléphone doit contenir 10 chiffres (ex. 819-555-0123)." });
-          return z.NEVER;
-        }
-        return normalise;
-      }),
+    telephone: telephoneFacultatif,
   })
   // Forme enregistrée dans Adresse : le numéro civique et la rue forment ligne1
   .transform(({ numeroCivique, rue, ...reste }) => ({ ...reste, ligne1: `${numeroCivique} ${rue}` }));
