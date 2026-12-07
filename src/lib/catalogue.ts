@@ -30,3 +30,16 @@ export function etatStock(
   if (quantite <= 0) return { statut: "EPUISE", epuiseLe: epuiseLeActuel ?? maintenant };
   return { statut: "EN_STOCK", epuiseLe: null };
 }
+
+// Statut d'un produit enregistré par le formulaire de l'administrateur (#44, #46).
+// Case « Publier immédiatement ce produit » décochée → BROUILLON (absent du catalogue, sans date
+// d'épuisement); cochée → selon le stock (etatStock). epuiseLeActuel : null pour une création.
+export function statutApresEnregistrement(
+  publier: boolean,
+  quantite: number,
+  epuiseLeActuel: Date | null,
+  maintenant: Date = new Date(),
+): { statut: StatutProduit; epuiseLe: Date | null } {
+  if (!publier) return { statut: "BROUILLON", epuiseLe: null };
+  return etatStock(quantite, epuiseLeActuel, maintenant);
+}

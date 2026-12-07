@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dollarsEnCents, validerProduit, type ModeProduit } from "@/lib/produit";
+import { dollarsEnCents, TAILLE_MAX_IMAGE, validerImage, validerProduit, type ModeProduit } from "@/lib/produit";
 
 const maintenant = new Date("2026-12-05T12:00:00-05:00");
 
@@ -171,5 +171,34 @@ describe("validerProduit — formulaire", () => {
     const resultat = validerProduit(formData, "creation", maintenant);
     expect(resultat.succes).toBe(true);
     expect(resultat.succes && "image" in resultat.produit).toBe(false);
+  });
+});
+
+describe("validerImage (#45)", () => {
+  const fichier = (taille: number, type: string) => new File([new Uint8Array(taille)], "miel.jpg", { type });
+
+  it.each([null, undefined, "texte"])("aucun fichier (%s) → pas d'image", (valeur) => {
+    expect(validerImage(valeur)).toEqual({ succes: true, image: null });
+  });
+
+  it("fichier vide (champ laissé vide) → pas d'image", () => {
+    expect(validerImage(fichier(0, ""))).toEqual({ succes: true, image: null });
+  });
+
+  it.each(["image/jpeg", "image/png", "image/webp"])("%s accepté", (type) => {
+    const image = fichier(1000, type);
+    expect(validerImage(image)).toEqual({ succes: true, image });
+  });
+
+  it.each(["image/gif", "image/svg+xml", "application/pdf"])("%s refusé", (type) => {
+    expect(validerImage(fichier(1000, type)).succes).toBe(false);
+  });
+
+  it("plus de 4 Mo → refusé; 4 Mo exactement → accepté", () => {
+    expect(validerImage(fichier(TAILLE_MAX_IMAGE, "image/jpeg")).succes).toBe(true);
+    expect(validerImage(fichier(TAILLE_MAX_IMAGE + 1, "image/jpeg"))).toEqual({
+      succes: false,
+      erreur: "La photo ne doit pas dépasser 4 Mo.",
+    });
   });
 });

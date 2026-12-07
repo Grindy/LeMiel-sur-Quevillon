@@ -1,25 +1,141 @@
 "use server";
 
-// Actions de l'espace administrateur — VIDES pour l'instant (branche CRUD : #42 à #47, #86).
-// Chaque action devra vérifier le rôle ADMINISTRATEUR côté serveur (RM-08).
+// Actions de l'espace administrateur. Chacune vérifie le rôle ADMINISTRATEUR côté serveur (RM-08) :
+// une server action peut être appelée sans passer par la page /admin.
 
+import { revalidatePath } from "next/cache";
+import { statutApresEnregistrement } from "@/lib/catalogue";
+import { prisma } from "@/lib/prisma";
+import { validerImage, validerProduit, type ProduitValide } from "@/lib/produit";
+import { exigerAdministrateur } from "@/lib/session";
+import { stockageImagesConfigure, supprimerImageProduit, televerserImageProduit } from "@/lib/services/images";
 import { ACTION_A_VENIR, type EtatAction } from "./etat";
 
+const ERREUR_ENREGISTREMENT: EtatAction = {
+  ok: false,
+  message: "Le produit n'a pas pu être enregistré. Veuillez réessayer.",
+};
+
+// Messages de validation regroupés pour la boîte de messages du formulaire
+function messagesErreurs(erreurs: Partial<Record<string, string[]>>): EtatAction {
+  return { ok: false, message: Object.values(erreurs).flat().join(" ") };
+}
+
+// Valide le formulaire et la photo, puis téléverse la photo s'il y en a une.
+async function preparerProduit(
+  formData: FormData,
+  mode: "creation" | "modification",
+): Promise<{ erreur: EtatAction } | { produit: ProduitValide; imageUrl: string | null }> {
+  const validation = validerProduit(formData, mode);
+  const image = validerImage(formData.get("image"));
+  if (!validation.succes || !image.succes) {
+    const erreurs = validation.succes ? {} : { ...validation.erreurs };
+    if (!image.succes) erreurs.image = [image.erreur];
+    return { erreur: messagesErreurs(erreurs) };
+  }
+
+  if (!image.image) return { produit: validation.produit, imageUrl: null };
+  if (!stockageImagesConfigure()) {
+    return {
+      erreur: {
+        ok: false,
+        message: "Le stockage des photos n'est pas configuré (BLOB_READ_WRITE_TOKEN). Enregistrez le produit sans photo.",
+      },
+    };
+  }
+  try {
+    return { produit: validation.produit, imageUrl: await televerserImageProduit(image.image) };
+  } catch (erreur) {
+    console.error("Téléversement de la photo impossible :", erreur);
+    return { erreur: { ok: false, message: "La photo n'a pas pu être téléversée. Veuillez réessayer." } };
+  }
+}
+
+// Le catalogue et le tableau de bord affichent le produit modifié
+function rafraichirPages() {
+  revalidatePath("/admin");
+  revalidatePath("/produits");
+}
+
 // Champs : nom, prixUnitaire, format, quantiteDisponible, saison, annee, description, image,
-// appliquerTaxes, publier
+// appliquerTaxes, publier (US-08, US-09)
 export async function creerProduit(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  void formData;
-  return ACTION_A_VENIR;
+  await exigerAdministrateur();
+
+  const prepare = await preparerProduit(formData, "creation");
+  if ("erreur" in prepare) return prepare.erreur;
+  const { produit, imageUrl } = prepare;
+  const { publier, ...champs } = produit;
+
+  try {
+    await prisma.produit.create({
+      data: { ...champs, imageUrl, ...statutApresEnregistrement(publier, champs.quantiteDisponible, null) },
+    });
+  } catch (erreur) {
+    console.error("Création du produit impossible :", erreur);
+    await supprimerImageProduit(imageUrl);
+    return ERREUR_ENREGISTREMENT;
+  }
+
+  rafraichirPages();
+  return {
+    ok: true,
+    message: publier
+      ? `« ${champs.nom} » est créé et publié dans le catalogue.`
+      : `« ${champs.nom} » est créé en brouillon : il n'est pas encore affiché dans le catalogue.`,
+  };
 }
 
-// Mêmes champs + « produitId »
+// Mêmes champs + « produitId ». Sans nouvelle photo, la photo actuelle est conservée.
+// Case « Publier » : BROUILLON → EN_STOCK (#46); quantité 0 → EPUISE et epuiseLe (RM-11).
 export async function modifierProduit(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  void formData;
-  return ACTION_A_VENIR;
+  await exigerAdministrateur();
+
+  const prepare = await preparerProduit(formData, "modification");
+  if ("erreur" in prepare) return prepare.erreur;
+  const { produit, imageUrl } = prepare;
+  if (!("produitId" in produit)) return { ok: false, message: "Le produit à modifier est introuvable." };
+  const { produitId, publier, ...champs } = produit;
+  // Toujours une chaîne en mode « modification » (requis par le schéma); vérifié pour TypeScript
+  if (typeof produitId !== "string") return { ok: false, message: "Le produit à modifier est introuvable." };
+
+  // Lecture et mise à jour dans le même try : une erreur de la base affiche le message d'erreur
+  // et supprime la photo téléversée, au lieu de faire échouer l'action
+  let actuel: { imageUrl: string | null; epuiseLe: Date | null } | null;
+  try {
+    actuel = await prisma.produit.findUnique({
+      where: { id: produitId },
+      select: { imageUrl: true, epuiseLe: true },
+    });
+    if (!actuel) {
+      await supprimerImageProduit(imageUrl);
+      return { ok: false, message: "Le produit à modifier est introuvable." };
+    }
+
+    await prisma.produit.update({
+      where: { id: produitId },
+      data: {
+        ...champs,
+        ...(imageUrl ? { imageUrl } : {}),
+        ...statutApresEnregistrement(publier, champs.quantiteDisponible, actuel.epuiseLe),
+      },
+    });
+  } catch (erreur) {
+    console.error("Modification du produit impossible :", erreur);
+    await supprimerImageProduit(imageUrl);
+    return ERREUR_ENREGISTREMENT;
+  }
+
+  // Nouvelle photo enregistrée : l'ancienne n'est plus utilisée
+  if (imageUrl) await supprimerImageProduit(actuel.imageUrl);
+
+  rafraichirPages();
+  return { ok: true, message: `« ${champs.nom} » est modifié.` };
 }
 
-// Champ « annee » (refuser une année future ou antérieure à 2026, US-16)
+// Champ « annee » (refuser une année future ou antérieure à 2026, US-16) — #86, #87
 export async function produireRapport(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  await exigerAdministrateur();
   void formData;
   return ACTION_A_VENIR;
 }

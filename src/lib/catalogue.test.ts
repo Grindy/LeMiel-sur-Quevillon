@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Prisma, StatutProduit } from "@prisma/client";
-import { etatStock, filtreCatalogue } from "@/lib/catalogue";
+import { etatStock, filtreCatalogue, statutApresEnregistrement } from "@/lib/catalogue";
 
 const maintenant = new Date("2026-12-07T12:00:00-05:00");
 const JOUR = 24 * 60 * 60 * 1000;
@@ -57,5 +57,31 @@ describe("etatStock", () => {
 
   it("toujours en stock → EN_STOCK", () => {
     expect(etatStock(98, null, maintenant)).toEqual({ statut: "EN_STOCK", epuiseLe: null });
+  });
+});
+
+describe("statutApresEnregistrement (#44, #46)", () => {
+  it("création non publiée → BROUILLON", () => {
+    expect(statutApresEnregistrement(false, 40, null, maintenant)).toEqual({ statut: "BROUILLON", epuiseLe: null });
+  });
+
+  it("création publiée → EN_STOCK", () => {
+    expect(statutApresEnregistrement(true, 40, null, maintenant)).toEqual({ statut: "EN_STOCK", epuiseLe: null });
+  });
+
+  it("brouillon publié (BROUILLON → EN_STOCK)", () => {
+    expect(statutApresEnregistrement(true, 12, null, maintenant).statut).toBe("EN_STOCK");
+  });
+
+  it("produit publié dont la quantité passe à 0 → EPUISE daté de maintenant", () => {
+    expect(statutApresEnregistrement(true, 0, null, maintenant)).toEqual({ statut: "EPUISE", epuiseLe: maintenant });
+  });
+
+  it("produit épuisé modifié sans réapprovisionnement → date d'épuisement conservée", () => {
+    expect(statutApresEnregistrement(true, 0, ilYA(5), maintenant).epuiseLe).toEqual(ilYA(5));
+  });
+
+  it("produit publié remis en brouillon → BROUILLON sans date d'épuisement", () => {
+    expect(statutApresEnregistrement(false, 0, ilYA(5), maintenant)).toEqual({ statut: "BROUILLON", epuiseLe: null });
   });
 });

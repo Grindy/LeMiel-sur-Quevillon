@@ -2,7 +2,7 @@
 
 import type { Produit } from "@prisma/client";
 import { creerProduit, modifierProduit } from "@/lib/actions/admin";
-import { ANNEE_MINIMALE } from "@/lib/produit";
+import { ANNEE_MINIMALE, TYPES_IMAGE } from "@/lib/produit";
 import Formulaire from "../components/Formulaire";
 
 const saisons = [
@@ -80,7 +80,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
       </label>
       <label className="champ champ-image">
         Image
-        <input name="image" type="file" accept="image/*" />
+        <input name="image" type="file" accept={TYPES_IMAGE.join(",")} />
       </label>
 
       <label className="case">
