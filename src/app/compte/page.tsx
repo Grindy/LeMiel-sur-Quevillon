@@ -34,6 +34,23 @@ export default async function Compte() {
           enregistrées dans votre compte.
         </p>
 
+        {/* Informations personnelles (US-26) : lecture seule; la modification arrive avec #92 */}
+        <section className="accueil-section">
+          <h2 className="accueil-titre">Vos informations</h2>
+          <div className="accueil-boite">
+            <dl className="carte-blanche infos-personnelles">
+              <dt>Prénom</dt>
+              <dd>{utilisateur.prenom || "Non renseigné"}</dd>
+              <dt>Nom</dt>
+              <dd>{utilisateur.nom || "Non renseigné"}</dd>
+              <dt>Courriel</dt>
+              <dd>{utilisateur.courriel}</dd>
+              <dt>Téléphone</dt>
+              <dd>{utilisateur.telephone ?? "Non renseigné"}</dd>
+            </dl>
+          </div>
+        </section>
+
         <section className="accueil-section">
           <h2 className="accueil-titre">Vos adresses</h2>
           <GestionAdresses adresses={adresses} />
@@ -72,23 +89,39 @@ export default async function Compte() {
           </div>
         </section>
 
-        {/* Affiché seulement aux Amis du Rûcher; le portail Stripe sera branché plus tard (#81) */}
-        {estAbonne && (
-          <section>
-            <div className="bloc-ambre bloc-abonne">
-              <div>
-                <p>
-                  LeMiel-sur-Quévillon est très heureuse de vous compter parmi ses bienfaiteurs via
-                  le programme des Amis du Rûcher.
-                </p>
-                <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
-              </div>
-              <button type="button" className="btn-action">
-                Gérer mon abonnement
-              </button>
-            </div>
-          </section>
-        )}
+        {/* État de l'abonnement (US-26) : un Ami du Rûcher gère son abonnement (portail Stripe,
+            branché plus tard avec #81); les autres sont invités à le devenir */}
+        <section>
+          <div className="bloc-ambre bloc-abonne">
+            {estAbonne ? (
+              <>
+                <div>
+                  <p>
+                    LeMiel-sur-Quévillon est très heureuse de vous compter parmi ses bienfaiteurs
+                    via le programme des Amis du Rûcher.
+                  </p>
+                  <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
+                </div>
+                <button type="button" className="btn-action">
+                  Gérer mon abonnement
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <p>
+                    Vous n&apos;êtes pas encore un Ami du Rûcher. Pour 3,00 $ par mois, soutenez
+                    l&apos;apiculture dans le Nord-du-Québec et recevez nos nouvelles et offres
+                    exclusives.
+                  </p>
+                </div>
+                <Link href="/amis-du-rucher" className="btn-action">
+                  Devenir un Ami du Rûcher
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
 
         {/* Ferme la session Clerk et revient à l'accueil */}
         <div className="texte-centre">

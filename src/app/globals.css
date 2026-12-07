@@ -1006,6 +1006,32 @@ h2 {
   gap: 0.75rem;
 }
 
+/* « Vos informations » de /compte : libellé à gauche, valeur à droite (empilés sur mobile) */
+.infos-personnelles {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+}
+
+.infos-personnelles dt {
+  font-weight: bold;
+}
+
+.infos-personnelles dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .infos-personnelles {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .infos-personnelles dd {
+    margin-bottom: 0.5rem;
+  }
+}
+
 /* ---------- Administration ---------- */
 
 /* La liste défile pour garder la page courte */
