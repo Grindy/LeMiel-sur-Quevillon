@@ -180,11 +180,15 @@ async function creerUtilisateurs() {
 
   // Jimmy, 40 ans, fonctionnaire dans un ministère (persona) : Ami du Rûcher (abonnement mensuel),
   // très à l'aise avec la technologie, paie en ligne par carte de crédit.
+  // Courriel de test de Clerk (« +clerk_test », instance de développement) : s'inscrire avec cette
+  // adresse ne demande que le code 424242, et le compte est relié à cette fiche par le courriel
+  // (synchroniserUtilisateur). Entrer le prénom et le nom « Jimmy Gagnon » à l'inscription : ils sont
+  // recopiés de Clerk dans la fiche.
   const jimmy = await prisma.utilisateur.create({
     data: {
       prenom: "Jimmy",
       nom: "Gagnon",
-      courriel: "jimmy@exemple.com",
+      courriel: "jimmy+clerk_test@exemple.com",
       telephone: "819-555-0147",
       creeLe: ilYA(45),
       adresses: {
