@@ -35,7 +35,7 @@ Les tests unitaires (Vitest, `vitest.config.ts`) sont des fichiers `*.test.ts` p
 **Navigation par les routes de l'App Router.** Chaque section est une vraie route : `/` (`src/app/page.tsx`, accueil), `/produits`, `/abeilles`, `/panier`, `/amis-du-rucher`, `/compte`, `/connexion`, `/inscription` et `/admin` (UI selon `docs/maquettes/LMSQFull.png`). `src/app/layout.tsx` affiche `Header`, `<main className="contenu">{children}</main>` et `Footer` autour de chaque page. La navigation se fait avec `<Link>` de `next/link`; `Header` (composant client) utilise `usePathname()` pour la classe `btn-nav-actif` et `aria-current="page"`. Les pages sont des Server Components (pas de `"use client"`) et exportent leur `metadata`. Pour ajouter une section : créer `src/app/<route>/page.tsx` et, au besoin, un `<Link>` dans `Header`.
 
 **Données de démonstration, pas encore de BD ni de Stripe.** Les pages ne lisent jamais Prisma directement :
-- `src/lib/services/*` (`server-only`) — fonctions de lecture (`listerProduitsCatalogue`, `obtenirPanier`, `calculerRecapitulatif`, `listerAdresses`, `listerCommandes`…) qui renvoient pour l'instant `src/lib/services/donnees-demo.ts`, typé avec les types Prisma (montants en cents). La branche CRUD remplacera le corps de ces fonctions, puis supprimera `donnees-demo.ts`.
+- `src/lib/services/*` (`server-only`) — fonctions de lecture (`listerProduitsCatalogue`, `obtenirPanier`, `calculerRecapitulatif`, `listerAdresses`, `listerCommandes`…) qui renvoient pour l'instant `src/lib/services/donnees-demo.ts`, typé avec les types Prisma (montants en cents). La branche CRUD remplacera le corps de ces fonctions, puis supprimera `donnees-demo.ts`. **Déjà branché sur Prisma :** `listerProduitsCatalogue` (#33), avec le filtre RM-11 et `etatStock()` (statut et `epuiseLe` selon le stock) dans `src/lib/catalogue.ts` (pur, testé).
 - `src/lib/actions/*` (`"use server"`) — server actions des formulaires et boutons, **vides** : elles renvoient `ACTION_A_VENIR` (`src/lib/actions/etat.ts`), affiché par le composant `Formulaire` (`useActionState`).
 - `src/lib/session.ts` — `obtenirSession()` renvoie `null` (invité) ou `{ utilisateur, estAbonne, estAdmin }` à partir de la session **Clerk**; `exigerAdministrateur()` envoie un invité à `/connexion` et un client à l'accueil. Le `layout` passe `connecte` au `Header` (« Mon compte » → `/compte` ou `/connexion`) et `estAdmin` au `Footer` (bouton « Administrer »).
 - **Mode démo (développement seulement)** : `LMSQ_ETAT_DEMO=invite|client|abonne|admin` remplace la session Clerk par un utilisateur de `donnees-demo.ts` (`src/lib/mode-demo.ts`), pour voir les états remplis et `/admin` tant que les services ne lisent pas la base. Ignoré en production.
@@ -108,3 +108,13 @@ Règles :
 - `LMSQ_ETAT_DEMO` (facultatif, développement) : voir le mode démo.
 
 Courriels (`src/lib/courriel.ts`, Resend) : `RESEND_API_KEY` (sans clé en développement, les courriels sont affichés dans la console; obligatoire en production), `COURRIEL_EXPEDITEUR` (facultatif, « Nom <adresse> »; par défaut `onboarding@resend.dev`) et `COURRIEL_LIVRAISON` (adresse du bénévole livreur, #73). Sans domaine vérifié dans Resend, les courriels ne peuvent être envoyés qu'à l'adresse du propriétaire du compte Resend.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

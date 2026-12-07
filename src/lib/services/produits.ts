@@ -1,20 +1,19 @@
 import "server-only";
 
 import type { Produit } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { filtreCatalogue } from "@/lib/catalogue";
 import { produitsDemo, ventesDemo } from "./donnees-demo";
 
 export type ProduitAdmin = Produit & { ventes: number };
 
-// Produits visibles dans le catalogue (RM-11) : EN_STOCK, plus EPUISE depuis 30 jours ou moins;
-// jamais les BROUILLON.
-// À brancher sur Prisma (branche CRUD, #33).
+// Produits visibles dans le catalogue (RM-11, voir filtreCatalogue) : EN_STOCK, plus EPUISE depuis
+// 30 jours ou moins; jamais les BROUILLON. Ordre de création (celui du seed et de la maquette).
 export async function listerProduitsCatalogue(): Promise<Produit[]> {
-  const limite = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  return produitsDemo.filter(
-    (p) =>
-      p.statut === "EN_STOCK" ||
-      (p.statut === "EPUISE" && p.epuiseLe !== null && p.epuiseLe.getTime() >= limite),
-  );
+  return prisma.produit.findMany({
+    where: filtreCatalogue(),
+    orderBy: { creeLe: "asc" },
+  });
 }
 
 // Tous les produits, avec les ventes de l'année, triés par quantité disponible (maquette admin).
