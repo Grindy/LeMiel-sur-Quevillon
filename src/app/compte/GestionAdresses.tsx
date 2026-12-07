@@ -1,16 +1,39 @@
 "use client";
 
 import type { Adresse } from "@prisma/client";
-import { Settings, X } from "lucide-react";
-import { useState } from "react";
-import { modifierAdresse, supprimerAdresse } from "@/lib/actions/adresses";
+import { Settings, Star, X } from "lucide-react";
+import { useActionState, useState } from "react";
+import { definirAdresseParDefaut, modifierAdresse, supprimerAdresse } from "@/lib/actions/adresses";
+import type { EtatAction } from "@/lib/actions/etat";
+import BoiteMessages from "../components/BoiteMessages";
 import ChampsAdresse from "../components/ChampsAdresse";
-import Formulaire from "../components/Formulaire";
 
-// « Vos adresses » : une card par adresse; l'engrenage ouvre le formulaire de modification
+// « Vos adresses » : une card par adresse; l'étoile choisit l'adresse par défaut (US-25),
+// l'engrenage ouvre le formulaire de modification et le ✕ supprime l'adresse
 export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
   const [enModification, setEnModification] = useState<string | null>(null);
   const adresseModifiee = adresses.find((a) => a.id === enModification);
+
+  // Étoile, ✕ et formulaire de modification partagent une seule boîte de messages, sous les cards :
+  // la card change (étoile) ou disparaît (suppression) et le formulaire se referme après une
+  // modification réussie. Le bouton cliqué indique l'action dans le champ « operation ».
+  const [etatAdresses, actionAdresses, enCours] = useActionState(
+    async (etat: EtatAction, formData: FormData) => {
+      switch (formData.get("operation")) {
+        case "supprimer":
+          return supprimerAdresse(etat, formData);
+        case "modifier": {
+          const resultat = await modifierAdresse(etat, formData);
+          // En cas d'erreur, le formulaire reste ouvert pour corriger l'adresse
+          if (resultat?.ok) setEnModification(null);
+          return resultat;
+        }
+        default:
+          return definirAdresseParDefaut(etat, formData);
+      }
+    },
+    null,
+  );
 
   return (
     <>
@@ -33,6 +56,27 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
             </address>
 
             <div className="carte-adresse-actions">
+              {/* Une seule adresse par défaut : étoile pleine sur celle-ci, bouton étoile vide sur les autres */}
+              {adresse.parDefaut ? (
+                <span className="adresse-par-defaut">
+                  <Star aria-hidden="true" className="etoile-pleine" />
+                  Par défaut
+                </span>
+              ) : (
+                <form action={actionAdresses} aria-busy={enCours}>
+                  <input type="hidden" name="adresseId" value={adresse.id} />
+                  <button
+                    type="submit"
+                    name="operation"
+                    value="parDefaut"
+                    className="btn-icone"
+                    aria-label={`Choisir l'adresse ${adresse.ligne1} comme adresse par défaut`}
+                    title="Choisir comme adresse par défaut"
+                  >
+                    <Star aria-hidden="true" />
+                  </button>
+                </form>
+              )}
               <button
                 type="button"
                 className="btn-icone"
@@ -42,37 +86,47 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
               >
                 <Settings aria-hidden="true" />
               </button>
-              <Formulaire action={supprimerAdresse}>
+              <form action={actionAdresses} aria-busy={enCours}>
                 <input type="hidden" name="adresseId" value={adresse.id} />
                 <button
                   type="submit"
+                  name="operation"
+                  value="supprimer"
                   className="btn-icone btn-icone-supprimer"
                   aria-label={`Supprimer l'adresse ${adresse.ligne1}`}
                 >
                   <X aria-hidden="true" />
                 </button>
-              </Formulaire>
+              </form>
             </div>
           </div>
         ))}
       </div>
 
+      {/* Résultat de l'étoile, de la suppression ou de la modification (« Messages d'erreurs ici » de la maquette) */}
+      <BoiteMessages etat={etatAdresses} />
+
       {/* Formulaire de modification, visible après un clic sur l'engrenage */}
       {adresseModifiee && (
         <div className="bloc-formulaire">
           <h3 className="titre-section">Modifier l&apos;adresse :</h3>
-          <Formulaire key={adresseModifiee.id} action={modifierAdresse} className="bloc-ambre formulaire-simple">
+          <form
+            key={adresseModifiee.id}
+            action={actionAdresses}
+            className="bloc-ambre formulaire-simple"
+            aria-busy={enCours}
+          >
             <input type="hidden" name="adresseId" value={adresseModifiee.id} />
             <ChampsAdresse adresse={adresseModifiee} />
             <div className="rangee-boutons">
               <button type="button" className="btn-action" onClick={() => setEnModification(null)}>
                 Annuler
               </button>
-              <button type="submit" className="btn-action">
+              <button type="submit" name="operation" value="modifier" className="btn-action">
                 Modifier
               </button>
             </div>
-          </Formulaire>
+          </form>
         </div>
       )}
     </>

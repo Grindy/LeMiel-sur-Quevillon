@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adresseApresSuppression,
   estVilleDeLivraison,
   MESSAGE_HORS_ZONE,
   normaliserCodePostal,
@@ -164,5 +165,21 @@ describe("validerAdresse — champs manquants et longueurs", () => {
     const formData = new FormData();
     for (const [cle, valeur] of Object.entries(adresse)) formData.append(cle, valeur);
     expect(validerAdresse(formData).succes).toBe(true);
+  });
+});
+
+describe("adresseApresSuppression (US-25)", () => {
+  const adresseDu = (id: string, jour: number) => ({ id, creeLe: new Date(2026, 11, jour) });
+
+  it("choisit l'adresse restante la plus récente", () => {
+    expect(adresseApresSuppression([adresseDu("a", 1), adresseDu("c", 5), adresseDu("b", 3)])).toBe("c");
+  });
+
+  it("garde l'unique adresse restante", () => {
+    expect(adresseApresSuppression([adresseDu("a", 1)])).toBe("a");
+  });
+
+  it("renvoie null s'il ne reste aucune adresse", () => {
+    expect(adresseApresSuppression([])).toBeNull();
   });
 });

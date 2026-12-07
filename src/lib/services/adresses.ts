@@ -1,12 +1,13 @@
 import "server-only";
 
 import type { Adresse } from "@prisma/client";
-import { adressesDemo } from "./donnees-demo";
+import { prisma } from "@/lib/prisma";
 
-// Adresses de livraison de l'utilisateur, celle par défaut en premier.
-// À brancher sur Prisma (branche CRUD, #51).
+// Adresses de livraison de l'utilisateur : celle par défaut en premier (présélectionnée dans le
+// panier, #57), puis les plus récentes.
 export async function listerAdresses(utilisateurId: string): Promise<Adresse[]> {
-  return adressesDemo
-    .filter((a) => a.utilisateurId === utilisateurId)
-    .sort((a, b) => Number(b.parDefaut) - Number(a.parDefaut));
+  return prisma.adresse.findMany({
+    where: { utilisateurId },
+    orderBy: [{ parDefaut: "desc" }, { creeLe: "desc" }],
+  });
 }

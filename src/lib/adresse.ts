@@ -115,3 +115,15 @@ export function validerAdresse(donnees: FormData | Record<string, unknown>): Res
   if (resultat.success) return { succes: true, adresse: resultat.data };
   return { succes: false, erreurs: z.flattenError(resultat.error).fieldErrors };
 }
+
+// ─── Adresse par défaut (US-25) ──────────────────────────────────────────────
+
+// Après la suppression de l'adresse par défaut : la plus récente des adresses restantes la remplace,
+// pour qu'il y ait toujours une adresse par défaut tant qu'il en reste une. null s'il n'en reste aucune.
+export function adresseApresSuppression(restantes: { id: string; creeLe: Date }[]): string | null {
+  let plusRecente: { id: string; creeLe: Date } | null = null;
+  for (const adresse of restantes) {
+    if (!plusRecente || adresse.creeLe > plusRecente.creeLe) plusRecente = adresse;
+  }
+  return plusRecente?.id ?? null;
+}
