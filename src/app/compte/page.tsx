@@ -8,7 +8,7 @@ import InfosPersonnelles from "./InfosPersonnelles";
 import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
-import { formaterDate, formaterPrix } from "@/lib/format";
+import { formaterDate, formaterPrix, libelleStatutCommande } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Mon compte | LeMiel-sur-Quévillon",
@@ -68,14 +68,19 @@ export default async function Compte() {
                     <tr>
                       <th scope="col">Date</th>
                       <th scope="col">Commande</th>
+                      <th scope="col" className="nombre">Produits</th>
+                      <th scope="col">Statut</th>
                       <th scope="col" className="nombre">Total</th>
                     </tr>
                   </thead>
                   <tbody>
+                    {/* Toutes les commandes, de la plus récente à la plus ancienne (US-27, #93) */}
                     {commandes.map((c) => (
                       <tr key={c.id}>
                         <td>{formaterDate(c.creeLe)}</td>
                         <td>#{c.numero}</td>
+                        <td className="nombre">{c.nombreProduits}</td>
+                        <td>{libelleStatutCommande(c.statut)}</td>
                         <td className="nombre">{formaterPrix(c.totalEnCents)}</td>
                       </tr>
                     ))}
