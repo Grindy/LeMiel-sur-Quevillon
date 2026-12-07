@@ -8,7 +8,6 @@ import "server-only";
 import type {
   Abonnement,
   Adresse,
-  Commande,
   Produit,
   Utilisateur,
 } from "@prisma/client";
@@ -172,37 +171,6 @@ export const adressesDemo: Adresse[] = [
     codePostal: "J0Y 1X0",
     parDefaut: true,
     creeLe: ilYA(30),
-  },
-];
-
-// ─── Commandes ───────────────────────────────────────────────────────────────
-
-// Commande de Jimmy du seed : 1 miel barraté (15 $) + 2 caramels (7,50 $, taxables),
-// code AMIS10 (10 %) : rabais 3,00 $, TPS 0,68 $, TVQ 1,35 $ calculées sur 13,50 $ (RM-13).
-export const commandesDemo: Commande[] = [
-  {
-    id: "demo-commande-3",
-    numero: 3,
-    utilisateurId: utilisateursDemo.abonne.id,
-    adresseId: "demo-adresse-1",
-    codePromoId: "demo-code-amis10",
-    statut: "PAYEE",
-    livraisonNom: "Jimmy Gagnon",
-    livraisonTelephone: "819-555-0147",
-    livraisonLigne1: "42 boulevard Quévillon",
-    livraisonLigne2: null,
-    livraisonVille: "Lebel-sur-Quévillon",
-    livraisonCodePostal: "J0Y 1X0",
-    sousTotalEnCents: 3000,
-    rabaisEnCents: 300,
-    tpsEnCents: 68,
-    tvqEnCents: 135,
-    totalEnCents: 2903,
-    stripeCheckoutSessionId: null,
-    stripePaymentIntentId: null,
-    expireLe: ilYA(15),
-    payeeLe: ilYA(15),
-    creeLe: ilYA(15),
   },
 ];
 

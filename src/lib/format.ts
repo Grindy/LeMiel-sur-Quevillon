@@ -1,5 +1,5 @@
 // Fonctions d'affichage partagées (utilisables côté serveur et côté client).
-import type { Saison } from "@prisma/client";
+import type { Saison, StatutCommande } from "@prisma/client";
 
 const formateurPrix = new Intl.NumberFormat("fr-CA", {
   style: "currency",
@@ -38,4 +38,16 @@ const formateurDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "long" });
 
 export function formaterDate(date: Date): string {
   return formateurDate.format(date);
+}
+
+// Libellés des statuts de commande affichés au client (US-27)
+const libellesStatutCommande: Record<StatutCommande, string> = {
+  EN_ATTENTE: "En attente de paiement",
+  PAYEE: "Payée",
+  ANNULEE: "Annulée — paiement non finalisé",
+  REMBOURSEE: "Remboursée",
+};
+
+export function libelleStatutCommande(statut: StatutCommande): string {
+  return libellesStatutCommande[statut];
 }
