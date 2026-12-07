@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "courriel:essai": "tsx --conditions=react-server scripts/essai-courriel.ts",
-    "admin:promouvoir": "tsx --conditions=react-server scripts/promouvoir-admin.ts"
+    "admin:promouvoir": "tsx --conditions=react-server scripts/promouvoir-admin.ts",
+    "stripe:essai": "tsx --conditions=react-server scripts/essai-stripe.ts",
+    "stripe:ecouter": "stripe listen --events checkout.session.completed,checkout.session.expired,invoice.paid,invoice.payment_failed,customer.subscription.updated,customer.subscription.deleted,charge.refunded --forward-to localhost:3000/api/webhooks/stripe"
   },
   "dependencies": {
     "@clerk/localizations": "^4.29.2",
@@ -26,6 +28,7 @@
     "react-dom": "19.2.8",
     "resend": "^6.42.0",
     "server-only": "^0.0.1",
+    "stripe": "^23.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

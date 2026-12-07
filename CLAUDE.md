@@ -15,6 +15,8 @@ npm run lint     # ESLint (config flat, next core-web-vitals + typescript)
 npm test         # tests unitaires Vitest (une exécution); npm run test:watch pour le mode surveillance
 npm run courriel:essai -- vous@exemple.com   # envoie un courriel d'essai par Resend (sans clé : affiché dans la console)
 npm run courriel:essai -- --recu             # envoie un reçu de commande de démonstration (gabarit src/lib/courriels/recu.ts)
+npm run stripe:essai         # vérifie la clé de test de Stripe (lecture du solde, rien n'est créé)
+npm run stripe:ecouter       # Stripe CLI : relaie les 7 événements de la section 3.5 du cahier vers localhost:3000/api/webhooks/stripe (#62); ajouter un événement ici quand le webhook en traite un nouveau
 npm run admin:promouvoir -- vous@exemple.com  # donne le rôle ADMINISTRATEUR à un compte existant (--retirer pour le remettre client)
 npx prisma generate          # régénérer le client Prisma après une modification du schéma
 npx prisma migrate dev       # créer/appliquer les migrations (prisma/migrations)
@@ -113,6 +115,8 @@ Règles :
 - `BLOB_READ_WRITE_TOKEN` : jeton du store Vercel Blob des photos de produits (`src/lib/services/images.ts`, #45); ajouté par Vercel quand le store est lié au projet. Sans jeton, le formulaire produit refuse les photos avec un message (le produit peut être enregistré sans photo). Les URL `*.public.blob.vercel-storage.com/produits/**` sont permises dans `next.config.ts`, qui accepte aussi des envois de server actions de 5 Mo (photo de 4 Mo au plus).
 - `SEUIL_TAXES_CENTS` (facultatif) : seuil de RM-17 en cents, 3000000 = 30 000 $ par défaut.
 - `LMSQ_ETAT_DEMO` (facultatif, développement) : voir le mode démo.
+- `STRIPE_SECRET_KEY` : clé secrète de **test** de Stripe (Developers → API keys, `sk_test_…`); `src/lib/stripe.ts` refuse une autre clé hors production. Client : `stripe()` (`server-only`, créé au premier appel), version d'API fixée par `VERSION_API_STRIPE`.
+- `STRIPE_WEBHOOK_SECRET` : secret de signature des webhooks (`whsec_…`). En local, celui qu'affiche `npm run stripe:ecouter` (Stripe CLI : `stripe login` une fois); en déploiement, celui de l'endpoint créé dans Stripe → Webhooks.
 
 Courriels (`src/lib/courriel.ts`, Resend) : `RESEND_API_KEY` (sans clé en développement, les courriels sont affichés dans la console; obligatoire en production), `COURRIEL_EXPEDITEUR` (facultatif, « Nom <adresse> »; par défaut `onboarding@resend.dev`) et `COURRIEL_LIVRAISON` (adresse du bénévole livreur, #73). Sans domaine vérifié dans Resend, les courriels ne peuvent être envoyés qu'à l'adresse du propriétaire du compte Resend.
 
