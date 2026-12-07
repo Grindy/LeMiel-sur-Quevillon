@@ -134,15 +134,6 @@ export const produitsDemo: Produit[] = [
   }),
 ];
 
-// Ventes de l'année par produit (pour le tableau de bord admin)
-export const ventesDemo: Record<string, number> = {
-  "demo-miel-brut": 64,
-  "demo-miel-barrate": 9,
-  "demo-bonbons": 32,
-  "demo-caramel": 41,
-  "demo-miel-cremeux": 0,
-};
-
 // ─── Panier ──────────────────────────────────────────────────────────────────
 
 export const lignesPanierDemo: { produitId: string; quantite: number }[] = [

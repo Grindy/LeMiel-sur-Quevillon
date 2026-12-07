@@ -139,3 +139,23 @@ export function validerProduit(
   if (resultat.success) return { succes: true, produit: resultat.data };
   return { succes: false, erreurs: z.flattenError(resultat.error).fieldErrors };
 }
+
+// ─── Photo du produit (#45) ──────────────────────────────────────────────────
+
+export const TYPES_IMAGE = ["image/jpeg", "image/png", "image/webp"] as const;
+export const TAILLE_MAX_IMAGE = 4 * 1024 * 1024; // 4 Mo (limite des server actions : next.config.ts)
+
+export type ResultatImage = { succes: true; image: File | null } | { succes: false; erreur: string };
+
+// Champ « image » du formulaire. Aucun fichier choisi (champ absent ou fichier vide) → image: null :
+// le produit garde sa photo actuelle (modification) ou n'en a pas (création).
+export function validerImage(valeur: FormDataEntryValue | null | undefined): ResultatImage {
+  if (!(valeur instanceof File) || valeur.size === 0) return { succes: true, image: null };
+  if (!(TYPES_IMAGE as readonly string[]).includes(valeur.type)) {
+    return { succes: false, erreur: "La photo doit être une image JPEG, PNG ou WebP." };
+  }
+  if (valeur.size > TAILLE_MAX_IMAGE) {
+    return { succes: false, erreur: "La photo ne doit pas dépasser 4 Mo." };
+  }
+  return { succes: true, image: valeur };
+}

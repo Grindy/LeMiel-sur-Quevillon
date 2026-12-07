@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
 import Formulaire from "../components/Formulaire";
 import TableauDeBord from "./TableauDeBord";
 import { produireRapport } from "@/lib/actions/admin";
-import { obtenirSession } from "@/lib/session";
+import { exigerAdministrateur } from "@/lib/session";
 import { listerProduitsAdmin } from "@/lib/services/produits";
 
 export const metadata: Metadata = {
@@ -12,11 +11,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Admin() {
-  const session = await obtenirSession();
-  // Réservé aux administrateurs (RM-08). La vraie protection (#42) sera faite côté serveur
-  // dans un layout /admin et dans chaque action.
-  if (!session?.estAdmin) redirect("/");
-
+  // Réservé aux administrateurs (RM-08, #42) : un invité va à /connexion, un client à l'accueil.
+  // Vérifié dans la page et dans chaque action (pas dans un layout, qui n'est pas réévalué à chaque
+  // navigation et ne protège pas les server actions).
+  await exigerAdministrateur();
   const produits = await listerProduitsAdmin();
   const anneeCourante = new Date().getFullYear();
 
