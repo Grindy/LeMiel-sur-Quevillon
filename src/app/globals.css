@@ -1148,3 +1148,20 @@ h2 {
   flex-basis: 100%;
   margin: 0;
 }
+
+/* ---------- Récapitulatif du panier (#56) ---------- */
+
+/* Note « Aucune taxe n'est perçue » sous le total, sur toute la largeur de la grille */
+.recapitulatif .recapitulatif-note {
+  grid-column: 1 / -1;
+  text-align: left;
+  font-size: 0.9em;
+  font-style: italic;
+}
+
+/* Produit épuisé ou stock dépassé depuis l'ajout au panier */
+.ligne-panier-alerte {
+  margin: 0.25rem 0 0;
+  color: #c62828;
+  font-size: 0.9em;
+}

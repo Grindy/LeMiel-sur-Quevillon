@@ -1,8 +1,9 @@
 import "server-only";
 
 import type { Produit } from "@prisma/client";
-import { calculerTotaux, type OptionsCalcul } from "@/lib/taxes";
+import type { OptionsCalcul } from "@/lib/taxes";
 import { prisma } from "@/lib/prisma";
+import { calculerTotauxAvecSeuil } from "./ventes";
 
 export type LignePanier = { produit: Produit; quantite: number };
 
@@ -11,6 +12,7 @@ export type Recapitulatif = {
   tpsEnCents: number;
   tvqEnCents: number;
   totalEnCents: number;
+  percevoirTaxes: boolean; // faux sous le seuil de 30 000 $ (RM-17) : TPS et TVQ à 0,00 $
 };
 
 // Lignes du panier de l'utilisateur, dans l'ordre d'ajout, avec le produit relu dans la BD
@@ -25,12 +27,15 @@ export async function obtenirPanier(utilisateurId: string | null): Promise<Ligne
   return lignes.map(({ produit, quantite }) => ({ produit, quantite }));
 }
 
-// Récapitulatif du panier calculé par la fonction de src/lib/taxes.ts (RM-13, RM-16), côté serveur (RM-12).
-// Pour l'instant, les taxes sont toujours affichées. Pour la page du panier (#56),
-// utiliser calculerTotauxAvecSeuil() de ./ventes pour appliquer le seuil de 30 000 $ (RM-17)
-// et le code promo du panier (#100, #101).
-export function calculerRecapitulatif(lignes: LignePanier[], options: OptionsCalcul = {}): Recapitulatif {
-  const { totaux } = calculerTotaux(
+// Récapitulatif du panier (#56, US-03), calculé côté serveur à partir des prix de la BD (RM-12) :
+// taxes par ligne de src/lib/taxes.ts (RM-13, RM-16) et seuil de 30 000 $ de ventes de l'année
+// (RM-17, calculerTotauxAvecSeuil). La création de la commande (#59) fait le même calcul : le total
+// affiché ici est celui qui sera payé. Code promo du panier (pourcentageRabais) : #100, #101.
+export async function calculerRecapitulatif(
+  lignes: LignePanier[],
+  options: Omit<OptionsCalcul, "percevoirTaxes"> = {},
+): Promise<Recapitulatif> {
+  const { totaux, percevoirTaxes } = await calculerTotauxAvecSeuil(
     lignes.map(({ produit, quantite }) => ({
       prixUnitaireEnCents: produit.prixEnCents,
       quantite,
@@ -44,5 +49,6 @@ export function calculerRecapitulatif(lignes: LignePanier[], options: OptionsCal
     tpsEnCents: totaux.tpsEnCents,
     tvqEnCents: totaux.tvqEnCents,
     totalEnCents: totaux.totalEnCents,
+    percevoirTaxes,
   };
 }
