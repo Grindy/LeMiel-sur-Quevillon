@@ -60,6 +60,8 @@ Les tests unitaires (Vitest, `vitest.config.ts`) sont des fichiers `*.test.ts` p
 
 Les tâches sont des **issues GitHub** du dépôt, suivies dans le tableau GitHub Projects **LMSQ** : https://github.com/users/Grindy/projects/7 (statuts Backlog → Ready → In progress → In review → Done, champs Priority et Size). Pour lister, créer, modifier, faire progresser ou fermer une tâche, utiliser le skill `/tableau` (`.claude/skills/tableau/SKILL.md`), qui contient les identifiants du tableau et les commandes `gh`. Mettre `Closes #N` dans la description des PR.
 
+**Assignation (obligatoire) :** chaque fois qu'une tâche change de colonne parce qu'un membre y travaille (Ready, In progress, In review, Done), l'assigner au compte GitHub de ce membre (`gh issue edit N --add-assignee @me`, `@me` = compte connecté à `gh`), pour savoir qui a travaillé sur quelle fonctionnalité. On ajoute l'assigné sans retirer les autres : plusieurs membres peuvent avoir travaillé sur la même tâche.
+
 ## PR ouvertes qui touchent les mêmes fichiers (obligatoire)
 
 Avant de modifier un fichier (et de nouveau avant un commit ou l'ouverture d'une PR), vérifier si une PR ouverte d'un membre de l'équipe modifie déjà ce fichier :
