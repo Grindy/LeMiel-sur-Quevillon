@@ -99,16 +99,19 @@ export async function modifierProduit(_etat: EtatAction, formData: FormData): Pr
   // Toujours une chaîne en mode « modification » (requis par le schéma); vérifié pour TypeScript
   if (typeof produitId !== "string") return { ok: false, message: "Le produit à modifier est introuvable." };
 
-  const actuel = await prisma.produit.findUnique({
-    where: { id: produitId },
-    select: { imageUrl: true, epuiseLe: true },
-  });
-  if (!actuel) {
-    await supprimerImageProduit(imageUrl);
-    return { ok: false, message: "Le produit à modifier est introuvable." };
-  }
-
+  // Lecture et mise à jour dans le même try : une erreur de la base affiche le message d'erreur
+  // et supprime la photo téléversée, au lieu de faire échouer l'action
+  let actuel: { imageUrl: string | null; epuiseLe: Date | null } | null;
   try {
+    actuel = await prisma.produit.findUnique({
+      where: { id: produitId },
+      select: { imageUrl: true, epuiseLe: true },
+    });
+    if (!actuel) {
+      await supprimerImageProduit(imageUrl);
+      return { ok: false, message: "Le produit à modifier est introuvable." };
+    }
+
     await prisma.produit.update({
       where: { id: produitId },
       data: {
