@@ -870,9 +870,15 @@ h2 {
   gap: 1.5rem;
 }
 
-/* Carte « Ajouter une adresse » : sous l'adresse et le bouton Payer, sur toute la largeur */
-.livraison-ajout {
+/* Carte « Ajouter une adresse » et résultat du paiement : sous l'adresse et le bouton Payer,
+   sur toute la largeur (sinon un long message élargit la colonne du bouton et écrase l'adresse) */
+.livraison-ajout,
+.livraison-message {
   grid-column: 1 / -1;
+}
+
+.livraison-message .boite-messages {
+  margin: 0;
 }
 
 .livraison-paiement {
@@ -1147,6 +1153,8 @@ h2 {
 .quantite-panier .boite-messages {
   flex-basis: 100%;
   margin: 0;
+  white-space: normal;
+  min-width: 12rem;
 }
 
 /* ---------- Récapitulatif du panier (#56) ---------- */
@@ -1162,6 +1170,8 @@ h2 {
 /* Produit épuisé ou stock dépassé depuis l'ajout au panier */
 .ligne-panier-alerte {
   margin: 0.25rem 0 0;
+  white-space: normal; /* les cellules du tableau sont en nowrap : le message passe à la ligne */
+  min-width: 12rem;
   color: #c62828;
   font-size: 0.9em;
 }
