@@ -11,6 +11,7 @@ import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
 import { formaterPrix, libelleSaison } from "@/lib/format";
+import { verifierQuantitePanier } from "@/lib/panier";
 
 export const metadata: Metadata = {
   title: "Mon panier | LeMiel-sur-Quévillon",
@@ -25,7 +26,7 @@ export default async function Panier({ searchParams }: PanierProps) {
   const { paiement } = await searchParams;
   const session = await obtenirSession();
   const lignes = await obtenirPanier(session?.utilisateur.id ?? null);
-  const recap = calculerRecapitulatif(lignes);
+  const recap = await calculerRecapitulatif(lignes);
   const adresses = session ? await listerAdresses(session.utilisateur.id) : [];
 
   return (
@@ -67,24 +68,37 @@ export default async function Panier({ searchParams }: PanierProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {lignes.map(({ produit, quantite }) => (
-                        <tr key={produit.id}>
-                          <td>{produit.nom}</td>
-                          <td>{produit.format}</td>
-                          <td>
-                            <QuantitePanier
-                              produitId={produit.id}
-                              nomProduit={produit.nom}
-                              quantite={quantite}
-                              stock={produit.quantiteDisponible}
-                            />
-                          </td>
-                          <td>{libelleSaison(produit.saison)}</td>
-                          <td>{produit.annee}</td>
-                          <td className="nombre">{formaterPrix(produit.prixEnCents)}</td>
-                          <td className="nombre">{formaterPrix(produit.prixEnCents * quantite)}</td>
-                        </tr>
-                      ))}
+                      {lignes.map(({ produit, quantite }) => {
+                        // Le stock a pu changer depuis l'ajout (achat d'un autre client, admin) : on
+                        // l'indique ici; la création de la commande revérifie le stock (#59, RM-01)
+                        const verification = verifierQuantitePanier(produit, quantite);
+                        return (
+                          <tr key={produit.id}>
+                            <td>
+                              {produit.nom}
+                              {!verification.succes && (
+                                <p className="ligne-panier-alerte" role="alert">
+                                  {verification.message}
+                                </p>
+                              )}
+                            </td>
+                            <td>{produit.format}</td>
+                            <td>
+                              <QuantitePanier
+                                key={`${produit.id}-${quantite}`}
+                                produitId={produit.id}
+                                nomProduit={produit.nom}
+                                quantite={quantite}
+                                stock={produit.quantiteDisponible}
+                              />
+                            </td>
+                            <td>{libelleSaison(produit.saison)}</td>
+                            <td>{produit.annee}</td>
+                            <td className="nombre">{formaterPrix(produit.prixEnCents)}</td>
+                            <td className="nombre">{formaterPrix(produit.prixEnCents * quantite)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -111,6 +125,10 @@ export default async function Panier({ searchParams }: PanierProps) {
                     <dd>{formaterPrix(recap.tvqEnCents)}</dd>
                     <dt className="recapitulatif-total">TOTAL</dt>
                     <dd className="recapitulatif-total">{formaterPrix(recap.totalEnCents)}</dd>
+                    {/* Sous le seuil de 30 000 $ de ventes annuelles, l'organisme ne perçoit pas les taxes (RM-17) */}
+                    {!recap.percevoirTaxes && (
+                      <dd className="recapitulatif-note">Aucune taxe n&apos;est perçue sur cette commande.</dd>
+                    )}
                   </dl>
                 </div>
 
