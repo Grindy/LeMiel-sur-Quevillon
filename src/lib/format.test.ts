@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // Import par l'alias « @/ » : vérifie aussi la configuration de Vitest (#35)
-import { formaterPrix, libelleStatutCommande } from "@/lib/format";
+import { formaterPrix, libelleStatutCommande, lireNumeroCommande } from "@/lib/format";
 
 // Intl insère une espace insécable avant « $ » : on la normalise pour comparer.
 const texte = (s: string) => s.replace(/\s/g, " ");
@@ -19,5 +19,16 @@ describe("libelleStatutCommande", () => {
     expect(libelleStatutCommande("PAYEE")).toBe("Payée");
     expect(libelleStatutCommande("ANNULEE")).toBe("Annulée — paiement non finalisé");
     expect(libelleStatutCommande("REMBOURSEE")).toBe("Remboursée");
+  });
+});
+
+describe("lireNumeroCommande", () => {
+  it("accepte un entier positif", () => {
+    expect(lireNumeroCommande("12")).toBe(12);
+    expect(lireNumeroCommande("1")).toBe(1);
+  });
+
+  it.each(["0", "-1", "1.5", "abc", "12abc", "", " 12", "1e3", "9999999999"])("refuse « %s »", (valeur) => {
+    expect(lireNumeroCommande(valeur)).toBeNull();
   });
 });

@@ -78,7 +78,10 @@ export default async function Compte() {
                     {commandes.map((c) => (
                       <tr key={c.id}>
                         <td>{formaterDate(c.creeLe)}</td>
-                        <td>#{c.numero}</td>
+                        <td>
+                          {/* Détail de la commande (US-27, #94) */}
+                          <Link href={`/compte/commandes/${c.numero}`}>#{c.numero}</Link>
+                        </td>
                         <td className="nombre">{c.nombreProduits}</td>
                         <td>{libelleStatutCommande(c.statut)}</td>
                         <td className="nombre">{formaterPrix(c.totalEnCents)}</td>

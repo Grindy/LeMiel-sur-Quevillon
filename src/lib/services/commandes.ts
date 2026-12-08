@@ -20,3 +20,16 @@ export async function listerCommandes(utilisateurId: string): Promise<CommandeRe
     nombreProduits: lignes.reduce((total, ligne) => total + ligne.quantite, 0),
   }));
 }
+
+// Détail d'une commande (US-27, #94) : lignes et adresse telles que copiées à l'achat (RM-07).
+// Filtrée sur le numéro ET l'utilisateur connecté (RM-08) : la commande d'un autre client donne null,
+// exactement comme un numéro inexistant (on ne révèle pas qu'elle existe).
+export async function obtenirCommande(utilisateurId: string, numero: number) {
+  return prisma.commande.findFirst({
+    where: { numero, utilisateurId },
+    include: {
+      lignes: { orderBy: { nomProduit: "asc" } },
+      codePromo: { select: { code: true } },
+    },
+  });
+}

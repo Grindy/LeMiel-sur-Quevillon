@@ -51,3 +51,11 @@ const libellesStatutCommande: Record<StatutCommande, string> = {
 export function libelleStatutCommande(statut: StatutCommande): string {
   return libellesStatutCommande[statut];
 }
+
+// Numéro de commande lu dans l'adresse /compte/commandes/[numero] : entier positif seulement
+// (« 12 » → 12; « 0 », « -1 », « 1.5 », « abc », « 12abc » → null). Borné pour rester un Int de PostgreSQL.
+export function lireNumeroCommande(valeur: string): number | null {
+  if (!/^\d{1,9}$/.test(valeur)) return null;
+  const numero = Number(valeur);
+  return numero > 0 ? numero : null;
+}
