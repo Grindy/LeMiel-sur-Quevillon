@@ -7,8 +7,7 @@
 // avec les événements de la section 3.5 et la version d'API VERSION_API_STRIPE.
 
 import { after, type NextRequest } from "next/server";
-import type Stripe from "stripe";
-import { stripe } from "@/lib/stripe";
+import Stripe from "stripe";
 import { traiterEvenementStripe } from "@/lib/webhooks-stripe";
 
 export async function POST(requete: NextRequest) {
@@ -25,8 +24,11 @@ export async function POST(requete: NextRequest) {
   const corps = await requete.text();
   let evenement: Stripe.Event;
   try {
-    evenement = stripe().webhooks.constructEvent(corps, signature, secret);
-  } catch {
+    // Méthode statique : la vérification n'a besoin que du secret du webhook, pas de la clé d'API.
+    // Une clé d'API absente ou invalide ne peut donc pas passer pour une « Signature invalide ».
+    evenement = Stripe.webhooks.constructEvent(corps, signature, secret);
+  } catch (erreur) {
+    console.error("Webhook Stripe : signature refusée :", erreur);
     return new Response("Signature invalide", { status: 400 });
   }
 
