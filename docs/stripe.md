@@ -23,6 +23,7 @@ Puis remplacer chaque valeur d'exemple (`...`) par la vraie valeur, au fil des �
 | 3. Prix de l'abonnement | `npm run stripe:prix-amis` | `STRIPE_PRICE_AMIS` |
 | 4. Portail client | `npm run stripe:portail` | `STRIPE_PORTAIL_CONFIG` |
 | 5. Webhooks en local | `npm run stripe:ecouter` | `STRIPE_WEBHOOK_SECRET` |
+| 6. Relances des paiements refusés | (tableau de bord seulement) | — |
 
 > Les variables vont dans **`.env`** (ignoré par Git), **jamais** dans `.env.example`, qui est versionné et ne contient que des exemples. Après chaque changement de `.env`, redémarrer `npm run dev`.
 
@@ -103,6 +104,28 @@ Stripe confirme les paiements au serveur par des webhooks (`/api/webhooks/stripe
 
 Le secret reste le même d'un lancement à l'autre pour le même compte.
 
+## 6. Relances des paiements d'abonnement refusés (#84)
+
+Quand le paiement mensuel d'un Ami du Rûcher est refusé, Stripe réessaie automatiquement. Ces réglages **n'existent que dans le tableau de bord** : l'API de Stripe ne permet pas de les lire ni de les modifier, donc aucun script ne peut le faire. À refaire dans chaque compte Stripe utilisé (et une seule fois par compte).
+
+Décisions (#84, Francis, 2026-12-08) :
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| Relances | Smart Retries, jusqu'à **8 essais en 1 semaine** | La période de grâce est de 7 jours (RM-05) : la fin des relances et la fin de la grâce tombent ensemble |
+| Après l'échec de toutes les relances | **Annuler l'abonnement** | Statut `ANNULE` (webhook `customer.subscription.deleted`) : le client n'est plus Ami du Rûcher (US-13, critère 3) et peut se réabonner avec « Je m'abonne! ». Aucune facture brouillon ne s'accumule, contrairement à « impayé » |
+| Courriel de Stripe quand une carte est refusée | **Désactivé** | Le site envoie son propre courriel, en français, à la réception de `invoice.payment_failed` (#83) : un seul courriel par échec |
+
+Procédure, en **mode test** :
+
+1. Tableau de bord de Stripe → **Billing** → **Revenue recovery** → **Retries** ([lien direct](https://dashboard.stripe.com/test/revenue_recovery/retries)).
+2. Garder **Smart Retries** activé et choisir **8** essais dans une période de **1 week**.
+3. Dans la partie sur le statut de l'abonnement quand toutes les relances échouent (*If all retries for a payment fail*), choisir **Cancel the subscription**.
+4. Enregistrer (**Save**).
+5. **Revenue recovery** → **Emails** ([lien direct](https://dashboard.stripe.com/test/revenue_recovery/emails)) : désactiver **Send emails when card payments fail**, puis enregistrer.
+
+Les libellés exacts du tableau de bord peuvent changer : se fier au sens de chaque réglage. Le scénario complet (carte `4000 0000 0000 0341`, horloge de test pour avancer le temps : échec, grâce de 7 jours, puis annulation) est vérifié par #85.
+
 ## Tester un paiement
 
 Sur la page de paiement de Stripe, utiliser une date d'expiration future, n'importe quel CVC et n'importe quel code postal.
@@ -117,10 +140,9 @@ Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur «
 
 Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'année. Pour les voir, mettre `SEUIL_TAXES_CENTS=0` dans `.env` (et l'enlever après le test), avec un produit taxable dans le panier : TPS et TVQ apparaissent dans le récapitulatif et en lignes séparées chez Stripe.
 
-## Déploiement (Vercel)
+## Déploiement et mode réel
 
-- Ajouter dans les variables d'environnement de Vercel les mêmes `STRIPE_SECRET_KEY`, `STRIPE_PRICE_AMIS` et `STRIPE_PORTAIL_CONFIG` que le compte Stripe utilisé.
-- `STRIPE_WEBHOOK_SECRET` est **différent** en déploiement : créer un endpoint dans Stripe (Developers → Webhooks) vers `https://<site>/api/webhooks/stripe`, avec les événements listés dans `scripts/ecouter-stripe.ts`, et copier son secret de signature.
+Le passage au compte Stripe officiel (mode réel) et la configuration de Vercel sont décrits pas à pas dans **[docs/stripe-production.md](stripe-production.md)** : clé réelle, prix et portail en mode réel, relances, webhook de production, variables de Vercel par portée (Production en mode réel, Preview en mode test) et premier paiement réel.
 
 ## Problèmes fréquents
 

@@ -13,3 +13,5 @@ npm run stripe:ecouter     # webhooks en local → STRIPE_WEBHOOK_SECRET (laisse
 ```
 
 Copier chaque ligne `NOM=valeur` affichée dans `.env` (jamais dans `.env.example`), puis redémarrer `npm run dev`.
+
+Mise en production (compte Stripe officiel, Vercel) : **[docs/stripe-production.md](docs/stripe-production.md)**.
