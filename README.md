@@ -3,7 +3,7 @@ Site web transactionnel développé pour un organisme apicole à but non lucrati
 
 ## Configuration de Stripe
 
-Les paiements, l'abonnement « Amis du Rûcher » et le portail client utilisent Stripe en **mode test**. La procédure complète est dans **[docs/stripe.md](docs/stripe.md)**. En bref, une fois `STRIPE_SECRET_KEY` (`sk_test_…`) ajoutée dans `.env` :
+Les paiements, l'abonnement « Amis du Rûcher » et le portail client utilisent Stripe en **mode test**. La procédure complète est dans **[docs/stripe.md](docs/stripe.md)**. En bref : créer `.env` à partir du modèle (`cp .env.example .env`, toutes les variables y sont commentées), y mettre `STRIPE_SECRET_KEY` (`sk_test_…`), puis :
 
 ```bash
 npm run stripe:essai       # vérifie la clé (rien n'est créé)

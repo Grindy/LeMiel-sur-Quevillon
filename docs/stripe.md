@@ -4,6 +4,16 @@ Procédure pour qu'un membre de l'équipe fasse fonctionner les paiements, l'abo
 
 Chaque compte Stripe de test a ses propres objets (prix, configuration du portail, secret de webhook). Si tu utilises ton propre compte, refais toutes les étapes; les scripts ne créent jamais de doublon et peuvent être relancés sans risque.
 
+## Avant de commencer
+
+Si `.env` n'existe pas encore, le créer à partir du modèle, qui liste toutes les variables du projet avec un commentaire :
+
+```bash
+cp .env.example .env
+```
+
+Puis remplacer chaque valeur d'exemple (`...`) par la vraie valeur, au fil des étapes ci-dessous.
+
 ## Résumé
 
 | Étape | Commande | Variable de `.env` |
