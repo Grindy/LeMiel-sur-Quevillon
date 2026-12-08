@@ -1,8 +1,9 @@
 import "server-only";
 
 import type { Produit } from "@prisma/client";
-import { calculerTotaux, type OptionsCalcul } from "@/lib/taxes";
-import { lignesPanierDemo, produitsDemo } from "./donnees-demo";
+import type { OptionsCalcul } from "@/lib/taxes";
+import { prisma } from "@/lib/prisma";
+import { calculerTotauxAvecSeuil } from "./ventes";
 
 export type LignePanier = { produit: Produit; quantite: number };
 
@@ -11,25 +12,35 @@ export type Recapitulatif = {
   tpsEnCents: number;
   tvqEnCents: number;
   totalEnCents: number;
+  percevoirTaxes: boolean; // faux sous le seuil de 30 000 $ (RM-17) : TPS et TVQ à 0,00 $
 };
 
-// Panier de l'utilisateur (null = invité).
-// À brancher sur Prisma (branche CRUD, #53). À décider : panier d'un invité (cookie) ou
-// connexion obligatoire avant d'ajouter au panier.
+// Lignes du panier de l'utilisateur, dans l'ordre d'ajout, avec le produit relu dans la BD
+// (prix et stock à jour, RM-12). Invité (null) : panier vide en attendant le panier d'invité (#120).
 export async function obtenirPanier(utilisateurId: string | null): Promise<LignePanier[]> {
-  void utilisateurId;
-  return lignesPanierDemo.flatMap(({ produitId, quantite }) => {
-    const produit = produitsDemo.find((p) => p.id === produitId);
-    return produit ? [{ produit, quantite }] : [];
+  if (!utilisateurId) return [];
+  const lignes = await prisma.produitPanier.findMany({
+    where: { panier: { utilisateurId } },
+    include: { produit: true },
+    orderBy: { ajouteLe: "asc" },
   });
+  return lignes.map(({ produit, quantite }) => ({ produit, quantite }));
 }
 
-// Récapitulatif du panier calculé par la fonction de src/lib/taxes.ts (RM-13, RM-16), côté serveur (RM-12).
-// Tant que le panier lit les données de démo, les taxes sont toujours affichées. Avec la BD (#56),
-// utiliser calculerTotauxAvecSeuil() de ./ventes pour appliquer le seuil de 30 000 $ (RM-17)
-// et le code promo du panier (#100, #101).
-export function calculerRecapitulatif(lignes: LignePanier[], options: OptionsCalcul = {}): Recapitulatif {
-  const { totaux } = calculerTotaux(
+// Récapitulatif du panier (#56, US-03), calculé côté serveur à partir des prix de la BD (RM-12) :
+// taxes par ligne de src/lib/taxes.ts (RM-13, RM-16) et seuil de 30 000 $ de ventes de l'année
+// (RM-17, calculerTotauxAvecSeuil). La création de la commande (#59) fait le même calcul : le total
+// affiché ici est celui qui sera payé. Code promo du panier (pourcentageRabais) : #100, #101.
+export async function calculerRecapitulatif(
+  lignes: LignePanier[],
+  options: Omit<OptionsCalcul, "percevoirTaxes"> = {},
+): Promise<Recapitulatif> {
+  // Panier vide (ou invité) : rien à calculer, et la page ne dépend pas de la BD (revue #133)
+  if (lignes.length === 0) {
+    return { sousTotalEnCents: 0, tpsEnCents: 0, tvqEnCents: 0, totalEnCents: 0, percevoirTaxes: false };
+  }
+
+  const { totaux, percevoirTaxes } = await calculerTotauxAvecSeuil(
     lignes.map(({ produit, quantite }) => ({
       prixUnitaireEnCents: produit.prixEnCents,
       quantite,
@@ -43,5 +54,6 @@ export function calculerRecapitulatif(lignes: LignePanier[], options: OptionsCal
     tpsEnCents: totaux.tpsEnCents,
     tvqEnCents: totaux.tvqEnCents,
     totalEnCents: totaux.totalEnCents,
+    percevoirTaxes,
   };
 }

@@ -133,14 +133,6 @@ export const produitsDemo: Produit[] = [
   }),
 ];
 
-// ─── Panier ──────────────────────────────────────────────────────────────────
-
-export const lignesPanierDemo: { produitId: string; quantite: number }[] = [
-  { produitId: "demo-miel-brut", quantite: 1 },
-  { produitId: "demo-miel-barrate", quantite: 2 },
-  { produitId: "demo-bonbons", quantite: 1 },
-];
-
 // ─── Adresses ────────────────────────────────────────────────────────────────
 
 export const adressesDemo: Adresse[] = [
