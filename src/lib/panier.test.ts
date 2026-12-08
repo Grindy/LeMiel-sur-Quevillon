@@ -58,3 +58,23 @@ describe("verifierQuantitePanier (RM-11, #54)", () => {
     expect(verifierQuantitePanier(produit, 1)).toEqual({ succes: false, message: MESSAGE_PRODUIT_INDISPONIBLE });
   });
 });
+
+describe("verifierQuantitePanier avec les exemplaires réservés par le client (#59)", () => {
+  const enStock = (quantiteDisponible: number) => ({ statut: "EN_STOCK" as const, quantiteDisponible });
+
+  it("stock 1 + 4 réservés : 5 acceptés, 6 refusés", () => {
+    expect(verifierQuantitePanier(enStock(1), 5, 4)).toEqual({ succes: true, quantite: 5 });
+    expect(verifierQuantitePanier(enStock(1), 6, 4)).toEqual({ succes: false, message: MESSAGE_STOCK_DEPASSE });
+  });
+
+  it("dernier exemplaire réservé par le client : EPUISE, mais le sien reste accepté", () => {
+    const epuise = { statut: "EPUISE" as const, quantiteDisponible: 0 };
+    expect(verifierQuantitePanier(epuise, 2, 2)).toEqual({ succes: true, quantite: 2 });
+    expect(verifierQuantitePanier(epuise, 3, 2)).toEqual({ succes: false, message: MESSAGE_STOCK_DEPASSE });
+  });
+
+  it("brouillon : refusé même avec des exemplaires réservés", () => {
+    const brouillon = { statut: "BROUILLON" as const, quantiteDisponible: 10 };
+    expect(verifierQuantitePanier(brouillon, 1, 2)).toEqual({ succes: false, message: MESSAGE_PRODUIT_INDISPONIBLE });
+  });
+});

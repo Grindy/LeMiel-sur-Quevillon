@@ -13,7 +13,8 @@
     "admin:promouvoir": "tsx --conditions=react-server scripts/promouvoir-admin.ts",
     "stripe:essai": "tsx --conditions=react-server scripts/essai-stripe.ts",
     "stripe:ecouter": "tsx --conditions=react-server scripts/ecouter-stripe.ts",
-    "stripe:declencher": "tsx --conditions=react-server scripts/declencher-stripe.ts"
+    "stripe:declencher": "tsx --conditions=react-server scripts/declencher-stripe.ts",
+    "stripe:prix-amis": "tsx --conditions=react-server scripts/creer-prix-amis.ts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.29.2",
