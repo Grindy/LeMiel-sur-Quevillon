@@ -10,6 +10,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { lireQuantite, MESSAGE_QUANTITE_INVALIDE, verifierQuantitePanier } from "@/lib/panier";
 import { prisma } from "@/lib/prisma";
+import { quantitesReservees } from "@/lib/services/reservation";
 import { obtenirSession } from "@/lib/session";
 import { ACTION_A_VENIR, type EtatAction } from "./etat";
 
@@ -61,8 +62,10 @@ export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Pr
           where: { id: produitId },
           select: { nom: true, statut: true, quantiteDisponible: true },
         });
+        // Exemplaires déjà réservés par une commande en attente du client : ils restent à lui (#59)
+        const reserve = (await quantitesReservees(tx, utilisateurId, [produitId])).get(produitId) ?? 0;
         // Produit introuvable ou épuisé : refusé avant de créer le panier
-        const disponible = verifierQuantitePanier(produit, quantite);
+        const disponible = verifierQuantitePanier(produit, quantite, reserve);
         if (!disponible.succes) throw new RefusPanier(disponible.message);
 
         const panier = await tx.panier.upsert({
@@ -80,7 +83,7 @@ export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Pr
           update: { quantite: { increment: quantite } },
           select: { quantite: true },
         });
-        const total = verifierQuantitePanier(produit, ligne.quantite);
+        const total = verifierQuantitePanier(produit, ligne.quantite, reserve);
         if (!total.succes) throw new RefusPanier(total.message);
         return produit?.nom;
       }),
@@ -119,7 +122,8 @@ export async function changerQuantite(produitId: string, quantite: number): Prom
       if (!ligne) return { ok: false, message: "Ce produit n'est pas dans votre panier." };
 
       if (nouvelle > ligne.quantite) {
-        const verification = verifierQuantitePanier(ligne.produit, nouvelle);
+        const reserve = (await quantitesReservees(tx, session.utilisateur.id, [id])).get(id) ?? 0;
+        const verification = verifierQuantitePanier(ligne.produit, nouvelle, reserve);
         if (!verification.succes) return { ok: false, message: verification.message };
       }
 

@@ -1,6 +1,8 @@
 // Règles du panier (US-02 #53, US-10 #54, RM-11).
 // Module PUR (pas de « server-only ») : testé par Vitest et utilisé par src/lib/actions/panier.ts.
 // Le panier ne réserve pas le stock : la réservation se fait à la création de la commande (RM-01, #59).
+// Une fois la commande créée, les exemplaires réservés par le client restent à lui : ils comptent dans
+// son stock disponible (reserveParLeClient), puisqu'un nouveau « Payer » les libère avant de réserver.
 
 import type { StatutProduit } from "@prisma/client";
 
@@ -25,13 +27,27 @@ export function lireQuantite(valeur: unknown, min: 0 | 1): number | null {
 }
 
 // Vérifie la quantité totale voulue dans le panier pour un produit (RM-11, #54) :
-// produit introuvable, en brouillon ou épuisé → refusé; plus que le stock → refusé.
-export function verifierQuantitePanier(produit: ProduitStock | null, quantiteVoulue: number): ResultatQuantite {
-  if (!produit || produit.statut !== "EN_STOCK" || produit.quantiteDisponible <= 0) {
+// produit introuvable ou en brouillon → refusé; rien de disponible → refusé; plus que le disponible → refusé.
+// Disponible = stock publié + exemplaires déjà réservés par les commandes EN_ATTENTE du client (#59) :
+// s'il a réservé le dernier exemplaire, le produit est EPUISE mais ses exemplaires restent à lui.
+export function verifierQuantitePanier(
+  produit: ProduitStock | null,
+  quantiteVoulue: number,
+  reserveParLeClient = 0,
+): ResultatQuantite {
+  if (!produit || produit.statut === "BROUILLON") {
     return { succes: false, message: MESSAGE_PRODUIT_INDISPONIBLE };
   }
-  if (quantiteVoulue > produit.quantiteDisponible) {
+  const disponible = stockDisponiblePourClient(produit, reserveParLeClient);
+  if (disponible <= 0) return { succes: false, message: MESSAGE_PRODUIT_INDISPONIBLE };
+  if (quantiteVoulue > disponible) {
     return { succes: false, message: MESSAGE_STOCK_DEPASSE };
   }
   return { succes: true, quantite: quantiteVoulue };
+}
+
+// Stock que le client peut mettre dans son panier : stock publié + ce qu'il a déjà réservé (#59)
+export function stockDisponiblePourClient(produit: ProduitStock, reserveParLeClient = 0): number {
+  const stockPublie = produit.statut === "EN_STOCK" ? produit.quantiteDisponible : 0;
+  return stockPublie + reserveParLeClient;
 }

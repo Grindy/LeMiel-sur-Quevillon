@@ -2,10 +2,14 @@ import "server-only";
 
 import type { Produit } from "@prisma/client";
 import type { OptionsCalcul } from "@/lib/taxes";
+import { stockDisponiblePourClient } from "@/lib/panier";
 import { prisma } from "@/lib/prisma";
+import { quantitesReservees } from "./reservation";
 import { calculerTotauxAvecSeuil } from "./ventes";
 
-export type LignePanier = { produit: Produit; quantite: number };
+// reserve : exemplaires de ce produit déjà réservés par une commande EN_ATTENTE du client (#59);
+// stockDisponible : ce qu'il peut avoir dans son panier (stock publié + reserve)
+export type LignePanier = { produit: Produit; quantite: number; reserve: number; stockDisponible: number };
 
 export type Recapitulatif = {
   sousTotalEnCents: number;
@@ -24,7 +28,11 @@ export async function obtenirPanier(utilisateurId: string | null): Promise<Ligne
     include: { produit: true },
     orderBy: { ajouteLe: "asc" },
   });
-  return lignes.map(({ produit, quantite }) => ({ produit, quantite }));
+  const reservees = await quantitesReservees(prisma, utilisateurId);
+  return lignes.map(({ produit, quantite }) => {
+    const reserve = reservees.get(produit.id) ?? 0;
+    return { produit, quantite, reserve, stockDisponible: stockDisponiblePourClient(produit, reserve) };
+  });
 }
 
 // Récapitulatif du panier (#56, US-03), calculé côté serveur à partir des prix de la BD (RM-12) :
