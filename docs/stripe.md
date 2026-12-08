@@ -1,0 +1,122 @@
+# Configurer Stripe (mode test)
+
+Procédure pour qu'un membre de l'équipe fasse fonctionner les paiements, l'abonnement « Amis du Rûcher » et le portail client sur son poste. Tout se fait en **mode test** : aucune vraie carte, aucun vrai argent. Le code refuse une clé qui n'est pas une clé de test hors production (`src/lib/stripe.ts`).
+
+Chaque compte Stripe de test a ses propres objets (prix, configuration du portail, secret de webhook). Si tu utilises ton propre compte, refais toutes les étapes; les scripts ne créent jamais de doublon et peuvent être relancés sans risque.
+
+## Résumé
+
+| Étape | Commande | Variable de `.env` |
+|---|---|---|
+| 1. Clé secrète de test | (tableau de bord de Stripe) | `STRIPE_SECRET_KEY` |
+| 2. Vérifier la clé | `npm run stripe:essai` | — |
+| 3. Prix de l'abonnement | `npm run stripe:prix-amis` | `STRIPE_PRICE_AMIS` |
+| 4. Portail client | `npm run stripe:portail` | `STRIPE_PORTAIL_CONFIG` |
+| 5. Webhooks en local | `npm run stripe:ecouter` | `STRIPE_WEBHOOK_SECRET` |
+
+> Les variables vont dans **`.env`** (ignoré par Git), **jamais** dans `.env.example`, qui est versionné et ne contient que des exemples. Après chaque changement de `.env`, redémarrer `npm run dev`.
+
+## 1. Clé secrète de test
+
+1. Se connecter au [tableau de bord de Stripe](https://dashboard.stripe.com) et activer le **mode test** (bascule en haut à droite).
+2. **Developers → API keys** : copier la **Secret key** (`sk_test_…`).
+3. Dans `.env` :
+   ```
+   STRIPE_SECRET_KEY=sk_test_...
+   ```
+
+La clé de l'équipe se partage en privé, jamais dans Git, une issue ou une PR. Si une clé est publiée par erreur : la **révoquer d'abord** dans Stripe (Developers → API keys → Roll key), puis la remplacer partout.
+
+## 2. Vérifier la clé
+
+```bash
+npm run stripe:essai
+```
+
+Lit le solde du compte, sans rien créer. Résultat attendu : « Stripe répond (mode test, …) », le nom du compte et l'état de `STRIPE_WEBHOOK_SECRET`.
+
+## 3. Prix de l'abonnement « Amis du Rûcher » (#75)
+
+```bash
+npm run stripe:prix-amis
+```
+
+Crée le produit « Amis du Rûcher » et son prix : 3,00 $ CAD par mois, avant taxes, sans essai. Copier la ligne affichée dans `.env` :
+
+```
+STRIPE_PRICE_AMIS=price_...
+```
+
+Relancer le script affiche « Le prix existe déjà » avec le même identifiant (le prix est retrouvé par sa `lookup_key`).
+
+## 4. Portail client (#80)
+
+```bash
+npm run stripe:portail
+```
+
+Crée la configuration du portail où le client gère son abonnement (« Gérer mon abonnement », #81). Copier la ligne affichée dans `.env` :
+
+```
+STRIPE_PORTAIL_CONFIG=bpc_...
+```
+
+Réglages appliqués (`scripts/configurer-portail-stripe.ts`) :
+
+| Dans le portail, le client peut… | Réglage | Pourquoi |
+|---|---|---|
+| changer sa carte | `payment_method_update` activé | US-12 |
+| annuler son abonnement | `subscription_cancel` : `at_period_end`, sans prorata | RM-09 : effet à la fin de la période payée, aucun remboursement; il reste Ami du Rûcher jusque-là |
+| voir ses factures | `invoice_history` activé | — |
+| ~~changer de plan~~ | `subscription_update` désactivé | un seul plan |
+| ~~changer son courriel ou son adresse~~ | `customer_update` désactivé | le courriel vient de Clerk, l'adresse de livraison est gérée sur le site |
+
+**Modifier un réglage :** changer `REGLAGES` dans le script, puis le relancer. Il retrouve la configuration par sa métadonnée `lmsq` et la **met à jour** (« Configuration du portail mise à jour », même `bpc_…`). Ne pas modifier la configuration à la main dans le tableau de bord : le prochain lancement du script l'écraserait.
+
+## 5. Webhooks en local
+
+Stripe confirme les paiements au serveur par des webhooks (`/api/webhooks/stripe`). En local, la Stripe CLI les relaie.
+
+1. Installer la [Stripe CLI](https://docs.stripe.com/stripe-cli). `stripe login` n'est **pas** nécessaire : le script lui passe la clé de `.env`, donc les événements viennent toujours du même compte que le code.
+2. Lancer `npm run dev`, puis, dans un **autre** terminal :
+   ```bash
+   npm run stripe:ecouter
+   ```
+3. Copier le secret affiché (`whsec_…`) dans `.env`, puis redémarrer `npm run dev` :
+   ```
+   STRIPE_WEBHOOK_SECRET=whsec_...
+   ```
+4. Laisser `stripe:ecouter` ouvert pendant les tests de paiement. Pour envoyer un événement de test sans passer par le site :
+   ```bash
+   npm run stripe:declencher -- checkout.session.completed
+   ```
+
+Le secret reste le même d'un lancement à l'autre pour le même compte.
+
+## Tester un paiement
+
+Sur la page de paiement de Stripe, utiliser une date d'expiration future, n'importe quel CVC et n'importe quel code postal.
+
+| Carte | Résultat |
+|---|---|
+| `4242 4242 4242 4242` | paiement accepté |
+| `4000 0000 0000 0002` | carte refusée |
+| `4000 0025 0000 3155` | demande une authentification 3-D Secure |
+
+Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur « Payer ma commande ». La page de Stripe doit afficher le même total que le récapitulatif. Retour sur `/panier?paiement=succes` (payé) ou `/panier?paiement=abandon` (flèche de retour de Stripe).
+
+Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'année. Pour les voir, mettre `SEUIL_TAXES_CENTS=0` dans `.env` (et l'enlever après le test), avec un produit taxable dans le panier : TPS et TVQ apparaissent dans le récapitulatif et en lignes séparées chez Stripe.
+
+## Déploiement (Vercel)
+
+- Ajouter dans les variables d'environnement de Vercel les mêmes `STRIPE_SECRET_KEY`, `STRIPE_PRICE_AMIS` et `STRIPE_PORTAIL_CONFIG` que le compte Stripe utilisé.
+- `STRIPE_WEBHOOK_SECRET` est **différent** en déploiement : créer un endpoint dans Stripe (Developers → Webhooks) vers `https://<site>/api/webhooks/stripe`, avec les événements listés dans `scripts/ecouter-stripe.ts`, et copier son secret de signature.
+
+## Problèmes fréquents
+
+| Symptôme | Cause probable |
+|---|---|
+| Un changement de `.env` n'a aucun effet | Variable modifiée dans `.env.example` au lieu de `.env`, ligne en double, fichier non enregistré ou serveur pas redémarré. Vérifier ce qui est lu : `npx tsx -e "require('dotenv/config'); console.log(process.env.NOM_DE_LA_VARIABLE)"` |
+| « STRIPE_SECRET_KEY doit être une clé de TEST » | Clé `sk_live_…` : prendre la clé du mode test |
+| Le paiement réussit mais la commande reste « en attente » | Normal tant que #63 (traitement de `checkout.session.completed`) n'est pas mergée. Ensuite : `stripe:ecouter` n'est pas lancé, ou `STRIPE_WEBHOOK_SECRET` ne correspond pas au secret affiché |
+| Erreur `Invalid string … must be at most N characters` | Un texte envoyé à Stripe dépasse sa limite de longueur : le raccourcir dans le script |
