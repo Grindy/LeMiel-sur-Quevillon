@@ -68,10 +68,11 @@ export default async function Panier({ searchParams }: PanierProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {lignes.map(({ produit, quantite }) => {
+                      {lignes.map(({ produit, quantite, reserve, stockDisponible }) => {
                         // Le stock a pu changer depuis l'ajout (achat d'un autre client, admin) : on
                         // l'indique ici; la création de la commande revérifie le stock (#59, RM-01)
-                        const verification = verifierQuantitePanier(produit, quantite);
+                        // Les exemplaires réservés par sa commande en attente comptent (#59)
+                        const verification = verifierQuantitePanier(produit, quantite, reserve);
                         return (
                           <tr key={produit.id}>
                             <td>
@@ -89,7 +90,7 @@ export default async function Panier({ searchParams }: PanierProps) {
                                 produitId={produit.id}
                                 nomProduit={produit.nom}
                                 quantite={quantite}
-                                stock={produit.quantiteDisponible}
+                                stock={stockDisponible}
                               />
                             </td>
                             <td>{libelleSaison(produit.saison)}</td>

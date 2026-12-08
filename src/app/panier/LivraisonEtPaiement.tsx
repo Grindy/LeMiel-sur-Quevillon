@@ -1,8 +1,10 @@
 "use client";
 
 import type { Adresse } from "@prisma/client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { ajouterAdresse } from "@/lib/actions/adresses";
+import { creerCommande, type ResultatCommande } from "@/lib/actions/commande";
+import BoiteMessages from "../components/BoiteMessages";
 import ChampsAdresse from "../components/ChampsAdresse";
 import Formulaire from "../components/Formulaire";
 
@@ -28,6 +30,15 @@ export default function LivraisonEtPaiement({ adresses }: { adresses: Adresse[] 
     else if (choix !== NOUVELLE && !adresses.some((a) => a.id === choix)) setChoix(adresses[0]?.id ?? NOUVELLE);
   }
   const adresseChoisie = adresses.find((a) => a.id === choix);
+
+  // « Payer ma commande » : crée la commande et réserve le stock (#59). La redirection vers
+  // Stripe Checkout sera ajoutée par #60; pour l'instant, le résultat est seulement affiché.
+  const [resultat, setResultat] = useState<ResultatCommande | null>(null);
+  const [enCours, demarrer] = useTransition();
+  function payer() {
+    if (!adresseChoisie) return;
+    demarrer(async () => setResultat(await creerCommande(adresseChoisie.id)));
+  }
 
   return (
     <div className="livraison">
@@ -60,13 +71,24 @@ export default function LivraisonEtPaiement({ adresses }: { adresses: Adresse[] 
       </div>
 
       <div className="livraison-paiement">
-        {/* Désactivé tant qu'il n'y a pas d'adresse valide. Le paiement Stripe sera branché
-            plus tard (#60) : pour l'instant le bouton ne fait rien. */}
-        <button type="button" className="btn-payer" disabled={!adresseChoisie}>
+        {/* Désactivé tant qu'il n'y a pas d'adresse valide */}
+        <button
+          type="button"
+          className="btn-payer"
+          onClick={payer}
+          disabled={!adresseChoisie || enCours}
+          aria-busy={enCours}
+        >
           Payer ma commande
         </button>
         <p className="petit-texte">Paiement sécurisé par Stripe</p>
       </div>
+
+      {resultat && (
+        <div className="livraison-message">
+          <BoiteMessages etat={resultat} />
+        </div>
+      )}
 
       {/* Visible seulement si on choisit d'ajouter une adresse ou s'il n'y en a aucune.
           Prend toute la largeur de l'encadré pour que les champs aient de la place. */}
