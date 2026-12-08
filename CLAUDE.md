@@ -19,6 +19,7 @@ npm run stripe:essai         # vérifie la clé de test de Stripe (lecture du so
 npm run stripe:ecouter       # Stripe CLI avec la clé de .env (même compte que le code) : relaie les événements de la section 3.5 vers /api/webhooks/stripe (liste dans scripts/ecouter-stripe.ts)
 npm run stripe:declencher -- checkout.session.completed   # Stripe CLI : déclenche un événement de test dans le compte de la clé de .env
 npm run stripe:prix-amis     # crée (une seule fois) le produit et le prix « Amis du Rûcher » (3,00 $ CAD/mois) et affiche STRIPE_PRICE_AMIS
+npm run stripe:portail       # crée ou met à jour la configuration du portail client (carte, annulation en fin de période, factures) et affiche STRIPE_PORTAIL_CONFIG
 npm run admin:promouvoir -- vous@exemple.com  # donne le rôle ADMINISTRATEUR à un compte existant (--retirer pour le remettre client)
 npx prisma generate          # régénérer le client Prisma après une modification du schéma
 npx prisma migrate dev       # créer/appliquer les migrations (prisma/migrations)
@@ -122,6 +123,9 @@ Règles :
 - `STRIPE_SECRET_KEY` : clé secrète de **test** de Stripe (Developers → API keys, `sk_test_…`); `src/lib/stripe.ts` refuse une autre clé hors production. Client : `stripe()` (`server-only`, créé au premier appel), version d'API fixée par `VERSION_API_STRIPE`.
 - `STRIPE_WEBHOOK_SECRET` : secret de signature des webhooks (`whsec_…`). En local, celui qu'affiche `npm run stripe:ecouter` (Stripe CLI installée; la clé de `.env` lui est passée, donc `stripe login` n'est pas nécessaire et le compte est toujours le bon); en déploiement, celui de l'endpoint créé dans Stripe → Webhooks.
 - `STRIPE_PRICE_AMIS` : identifiant du prix de l'abonnement « Amis du Rûcher » (`price_…`, 3,00 $ CAD par mois avant taxes, sans essai), affiché par `npm run stripe:prix-amis`. Chaque compte Stripe de test a le sien : relancer le script avec sa propre clé (il retrouve le prix par sa `lookup_key` et n'en crée pas un deuxième).
+- `STRIPE_PORTAIL_CONFIG` : identifiant de la configuration du portail client (`bpc_…`, #80), affiché par `npm run stripe:portail`. Le portail permet de changer la carte, d'annuler à la fin de la période payée sans remboursement (RM-09) et de voir les factures; pas de changement de plan ni de courriel ou d'adresse chez Stripe. Chaque compte de test a la sienne; relancer le script réapplique les réglages de `scripts/configurer-portail-stripe.ts` sans en créer une deuxième.
+
+Procédure de configuration de Stripe pour l'équipe (clé, prix, portail, webhooks, relances, cartes de test, déploiement) : `docs/stripe.md`, à tenir à jour quand un script ou une variable Stripe change. Relances des paiements d'abonnement (#84, tableau de bord seulement, pas d'API) : Smart Retries 8 essais en 1 semaine (= grâce de 7 jours, RM-05), puis abonnement **annulé** (`customer.subscription.deleted` → `ANNULE`); courriel d'échec de Stripe désactivé, car le site envoie le sien (#83).
 
 Courriels (`src/lib/courriel.ts`, Resend) : `RESEND_API_KEY` (sans clé en développement, les courriels sont affichés dans la console; obligatoire en production), `COURRIEL_EXPEDITEUR` (facultatif, « Nom <adresse> »; par défaut `onboarding@resend.dev`) et `COURRIEL_LIVRAISON` (adresse du bénévole livreur, #73). Sans domaine vérifié dans Resend, les courriels ne peuvent être envoyés qu'à l'adresse du propriétaire du compte Resend.
 
