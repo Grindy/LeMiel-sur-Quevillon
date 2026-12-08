@@ -6,6 +6,7 @@
 // Le prix n'est jamais lu du navigateur : il est relu dans la BD au calcul du récapitulatif (RM-12).
 // Panier d'un invité (témoin) : #120. En attendant, l'invité est invité à se connecter.
 
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { lireQuantite, MESSAGE_QUANTITE_INVALIDE, verifierQuantitePanier } from "@/lib/panier";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +21,23 @@ const ERREUR_PANIER: EtatAction = {
   ok: false,
   message: "Le panier n'a pas pu être mis à jour. Veuillez réessayer.",
 };
+
+// Refus levé dans la transaction pour l'annuler (l'incrément déjà écrit est défait)
+class RefusPanier extends Error {}
+
+// Deux premiers ajouts simultanés (double clic, deux onglets) peuvent créer le même panier ou la
+// même ligne en même temps : le second lève P2002 (clé unique). On le refait une fois; il trouve
+// alors la ligne créée par le premier et l'incrémente.
+async function avecReessai<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (erreur) {
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
+      return operation();
+    }
+    throw erreur;
+  }
+}
 
 function lireProduitId(valeur: unknown): string | null {
   return typeof valeur === "string" && valeur !== "" ? valeur : null;
@@ -37,36 +55,40 @@ export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Pr
   if (!produitId || quantite === null) return { ok: false, message: MESSAGE_QUANTITE_INVALIDE };
 
   try {
-    const etat = await prisma.$transaction(async (tx): Promise<EtatAction> => {
-      const produit = await tx.produit.findUnique({
-        where: { id: produitId },
-        select: { nom: true, statut: true, quantiteDisponible: true },
-      });
-      const panier = await tx.panier.upsert({
-        where: { utilisateurId },
-        create: { utilisateurId },
-        update: {},
-        select: { id: true },
-      });
-      const ligne = await tx.produitPanier.findUnique({
-        where: { panierId_produitId: { panierId: panier.id, produitId } },
-        select: { quantite: true },
-      });
+    const nom = await avecReessai(() =>
+      prisma.$transaction(async (tx) => {
+        const produit = await tx.produit.findUnique({
+          where: { id: produitId },
+          select: { nom: true, statut: true, quantiteDisponible: true },
+        });
+        // Produit introuvable ou épuisé : refusé avant de créer le panier
+        const disponible = verifierQuantitePanier(produit, quantite);
+        if (!disponible.succes) throw new RefusPanier(disponible.message);
 
-      const verification = verifierQuantitePanier(produit, (ligne?.quantite ?? 0) + quantite);
-      // Un produit introuvable est refusé ici (verifierQuantitePanier)
-      if (!verification.succes) return { ok: false, message: verification.message };
-
-      await tx.produitPanier.upsert({
-        where: { panierId_produitId: { panierId: panier.id, produitId } },
-        create: { panierId: panier.id, produitId, quantite: verification.quantite },
-        update: { quantite: verification.quantite },
-      });
-      return { ok: true, message: `${quantite} × « ${produit?.nom} » ajouté au panier.` };
-    });
-    if (etat?.ok) revalidatePath("/panier");
-    return etat;
+        const panier = await tx.panier.upsert({
+          where: { utilisateurId },
+          create: { utilisateurId },
+          update: {},
+          select: { id: true },
+        });
+        // Incrément atomique (UPDATE … SET quantite = quantite + n) : la ligne est verrouillée
+        // jusqu'à la fin de la transaction, donc deux ajouts simultanés s'additionnent au lieu
+        // de s'écraser. Le total est vérifié après; s'il dépasse le stock, tout est annulé.
+        const ligne = await tx.produitPanier.upsert({
+          where: { panierId_produitId: { panierId: panier.id, produitId } },
+          create: { panierId: panier.id, produitId, quantite },
+          update: { quantite: { increment: quantite } },
+          select: { quantite: true },
+        });
+        const total = verifierQuantitePanier(produit, ligne.quantite);
+        if (!total.succes) throw new RefusPanier(total.message);
+        return produit?.nom;
+      }),
+    );
+    revalidatePath("/panier");
+    return { ok: true, message: `${quantite} × « ${nom} » ajouté au panier.` };
   } catch (erreur) {
+    if (erreur instanceof RefusPanier) return { ok: false, message: erreur.message };
     console.error("Ajout au panier impossible :", erreur);
     return ERREUR_PANIER;
   }

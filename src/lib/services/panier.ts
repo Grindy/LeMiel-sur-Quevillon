@@ -35,6 +35,11 @@ export async function calculerRecapitulatif(
   lignes: LignePanier[],
   options: Omit<OptionsCalcul, "percevoirTaxes"> = {},
 ): Promise<Recapitulatif> {
+  // Panier vide (ou invité) : rien à calculer, et la page ne dépend pas de la BD (revue #133)
+  if (lignes.length === 0) {
+    return { sousTotalEnCents: 0, tpsEnCents: 0, tvqEnCents: 0, totalEnCents: 0, percevoirTaxes: false };
+  }
+
   const { totaux, percevoirTaxes } = await calculerTotauxAvecSeuil(
     lignes.map(({ produit, quantite }) => ({
       prixUnitaireEnCents: produit.prixEnCents,
