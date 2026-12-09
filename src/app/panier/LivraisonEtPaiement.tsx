@@ -31,13 +31,19 @@ export default function LivraisonEtPaiement({ adresses }: { adresses: Adresse[] 
   }
   const adresseChoisie = adresses.find((a) => a.id === choix);
 
-  // « Payer ma commande » : crée la commande et réserve le stock (#59). La redirection vers
-  // Stripe Checkout sera ajoutée par #60; pour l'instant, le résultat est seulement affiché.
+  // « Payer ma commande » : crée la commande, réserve le stock (#59) et la session Stripe Checkout,
+  // puis envoie le navigateur sur la page de paiement de Stripe (#60). En cas de refus (stock,
+  // adresse, Stripe), le message reste affiché sous le bouton.
   const [resultat, setResultat] = useState<ResultatCommande | null>(null);
   const [enCours, demarrer] = useTransition();
   function payer() {
     if (!adresseChoisie) return;
-    demarrer(async () => setResultat(await creerCommande(adresseChoisie.id)));
+    demarrer(async () => {
+      const reponse = await creerCommande(adresseChoisie.id);
+      setResultat(reponse);
+      // Page hébergée par Stripe (ENF-02) : navigation complète, hors du routeur de Next
+      if (reponse.ok) window.location.assign(reponse.urlPaiement);
+    });
   }
 
   return (
