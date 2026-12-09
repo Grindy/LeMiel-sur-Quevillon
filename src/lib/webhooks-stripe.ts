@@ -7,16 +7,83 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
 import { traiterAvecIdempotence, type Gestionnaire } from "@/lib/idempotence-webhook";
+import { analyserSessionTerminee } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
+import { reserverDeNouveau } from "@/lib/services/reservation";
+import { stripe } from "@/lib/stripe";
 
 export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionClient>;
 
 // Un gestionnaire par type d'événement de la section 3.5 du cahier. Il ne fait que le travail de BD
 // avec ctx.tx; les courriels passent par ctx.apres(). Ajouter le type aussi à la liste de
 // scripts/ecouter-stripe.ts.
-// À venir : checkout.session.completed (#63, #79), checkout.session.expired (#64), invoice.paid (#79),
-// invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82), charge.refunded (#88).
-const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {};
+// À venir : checkout.session.completed en mode abonnement (#79), checkout.session.expired (#64),
+// invoice.paid (#79), invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82),
+// charge.refunded (#88).
+const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
+  "checkout.session.completed": traiterPaiementCommande,
+};
+
+// Paiement d'une commande confirmé par Stripe (US-02, #63, RM-15 : seulement par ce webhook signé).
+// - Commande EN_ATTENTE : PAYEE, payeeLe = moment du paiement, identifiants Stripe enregistrés, panier
+//   du client vidé (et son code promo retiré, consommé par la commande). Le stock a déjà été retiré
+//   à la réservation (#59) : rien à changer.
+// - Commande ANNULEE (session payée juste avant son expiration, ou ancien onglet malgré
+//   l'expiration de la session) : son stock a été remis. On le réserve de nouveau; s'il manque, le
+//   client est remboursé automatiquement pour ne jamais vendre plus que le stock (RM-01).
+// - Commande déjà PAYEE ou REMBOURSEE : rien (événement en double, déjà couvert par RM-14).
+// Les courriels (reçu #72, copie au livreur #73) seront ajoutés avec ctx.apres().
+async function traiterPaiementCommande(evenement: Stripe.Event, { tx }: { tx: Prisma.TransactionClient }) {
+  const session = evenement.data.object as Stripe.Checkout.Session;
+  const analyse = analyserSessionTerminee(session);
+  if (analyse.type !== "payee") {
+    if (analyse.type === "sans-commande") {
+      console.warn(`Webhook Stripe : session ${session.id} payée sans commande associée.`);
+    }
+    return;
+  }
+
+  const { commandeId, sessionId, paymentIntentId } = analyse;
+  const commande = await tx.commande.findUnique({
+    where: { id: commandeId },
+    select: { id: true, numero: true, statut: true, utilisateurId: true },
+  });
+  if (!commande) {
+    console.warn(`Webhook Stripe : commande ${commandeId} de la session ${sessionId} introuvable.`);
+    return;
+  }
+  if (commande.statut === "PAYEE" || commande.statut === "REMBOURSEE") return;
+
+  const identifiants = { stripeCheckoutSessionId: sessionId, stripePaymentIntentId: paymentIntentId };
+
+  if (commande.statut === "ANNULEE" && !(await reserverDeNouveau(tx, commande.id))) {
+    // Plus assez de stock : remboursement complet. Appel à Stripe DANS la transaction : s'il
+    // échoue, rien n'est enregistré et Stripe renverra l'événement; la clé d'idempotence empêche un
+    // 2e remboursement. charge.refunded (#88) ne changera rien : la commande n'est pas PAYEE.
+    if (!paymentIntentId) throw new Error(`Session ${sessionId} payée sans PaymentIntent : remboursement impossible.`);
+    await stripe().refunds.create(
+      { payment_intent: paymentIntentId, metadata: { commandeId: commande.id, raison: "stock-insuffisant" } },
+      { idempotencyKey: `remboursement-${commande.id}` },
+    );
+    await tx.commande.update({ where: { id: commande.id }, data: { statut: "REMBOURSEE", ...identifiants } });
+    console.warn(`Webhook Stripe : commande n° ${commande.numero} payée après annulation, stock insuffisant : remboursée.`);
+    return;
+  }
+
+  // Conditionnel : jamais deux fois, même si deux événements différents arrivaient en même temps
+  const { count } = await tx.commande.updateMany({
+    where: { id: commande.id, statut: { in: ["EN_ATTENTE", "ANNULEE"] } },
+    data: { statut: "PAYEE", payeeLe: new Date(evenement.created * 1000), ...identifiants },
+  });
+  if (count === 0) return;
+
+  // Panier vidé : les produits sont achetés (le code promo a été copié dans la commande, RM-10)
+  const panier = await tx.panier.findUnique({ where: { utilisateurId: commande.utilisateurId }, select: { id: true } });
+  if (panier) {
+    await tx.produitPanier.deleteMany({ where: { panierId: panier.id } });
+    await tx.panier.update({ where: { id: panier.id }, data: { codePromoId: null } });
+  }
+}
 
 export function traiterEvenementStripe(evenement: Stripe.Event) {
   return traiterAvecIdempotence(evenement, gestionnaires, (travail) => prisma.$transaction(travail));
