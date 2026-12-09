@@ -71,8 +71,8 @@ export default function SupprimerCompte() {
                 ce compte.
               </p>
               <p>
-                Vos commandes sont conservées, sans vos informations personnelles, pour la
-                comptabilité de l&apos;organisme.
+                Vos commandes sont conservées pour la comptabilité de l&apos;organisme, avec le
+                nom, le téléphone et l&apos;adresse de livraison inscrits sur chacune.
               </p>
             </div>
             <div className="popup-actions">
