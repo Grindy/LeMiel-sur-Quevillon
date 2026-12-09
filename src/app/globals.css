@@ -1113,6 +1113,24 @@ h2 {
   justify-content: center;
 }
 
+/* Rapport annuel des ventes (US-16) : pleine largeur, ligne des totaux en gras */
+.zone-rapport > .tableau-defilant {
+  width: 100%;
+}
+
+.tableau-rapport caption {
+  margin-bottom: 0.5rem;
+  font-weight: bold;
+  text-align: left;
+}
+
+.tableau-rapport tfoot th,
+.tableau-rapport tfoot td {
+  border-top: 2px solid #cccccc;
+  border-bottom: none;
+  font-weight: bold;
+}
+
 @media (max-width: 600px) {
   .formulaire-produit {
     grid-template-columns: 1fr;

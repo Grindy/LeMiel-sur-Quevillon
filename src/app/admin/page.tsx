@@ -1,22 +1,41 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Banniere from "../components/Banniere";
-import Formulaire from "../components/Formulaire";
+import BoiteMessages from "../components/BoiteMessages";
+import RapportVentes from "./RapportVentes";
 import TableauDeBord from "./TableauDeBord";
-import { produireRapport } from "@/lib/actions/admin";
+import { validerAnneeRapport } from "@/lib/rapport";
 import { exigerAdministrateur } from "@/lib/session";
 import { listerProduitsAdmin } from "@/lib/services/produits";
+import { rapportVentesAnnee } from "@/lib/services/ventes";
+import { anneeCivile } from "@/lib/taxes";
 
 export const metadata: Metadata = {
   title: "Administration | LeMiel-sur-Quévillon",
 };
 
-export default async function Admin() {
+type AdminProps = {
+  // Année du rapport des ventes, choisie dans « Rapport pour l'année » (US-16, #87)
+  searchParams: Promise<{ annee?: string | string[] }>;
+};
+
+export default async function Admin({ searchParams }: AdminProps) {
   // Réservé aux administrateurs (RM-08, #42) : un invité va à /connexion, un client à l'accueil.
   // Vérifié dans la page et dans chaque action (pas dans un layout, qui n'est pas réévalué à chaque
   // navigation et ne protège pas les server actions).
   await exigerAdministrateur();
-  const produits = await listerProduitsAdmin();
-  const anneeCourante = new Date().getFullYear();
+
+  // L'année est dans l'adresse (/admin?annee=2026) : le rapport se partage et survit au
+  // rechargement. Sans année choisie, on affiche l'année en cours (heure du Québec).
+  const anneeCourante = anneeCivile(new Date());
+  const { annee: parametre } = await searchParams;
+  const saisie = typeof parametre === "string" ? parametre : undefined;
+  const validation = validerAnneeRapport(saisie ?? String(anneeCourante), anneeCourante);
+
+  const [produits, rapport] = await Promise.all([
+    listerProduitsAdmin(),
+    validation.ok ? rapportVentesAnnee(validation.annee) : null,
+  ]);
 
   return (
     <div className="accueil">
@@ -25,19 +44,27 @@ export default async function Admin() {
       <div className="accueil-sections">
         <TableauDeBord produits={produits} />
 
-        <section className="accueil-section">
+        <section className="accueil-section" id="rapport">
           <h2 className="accueil-titre">Rapport des ventes</h2>
-          <Formulaire action={produireRapport} className="formulaire-rapport">
+          {/* Formulaire GET : l'année s'ajoute à l'adresse; scroll={false} garde la position. Pas de
+              min/max sur le champ : la page affiche elle-même les messages du cahier (année future,
+              année avant 2026). */}
+          <Form action="/admin" scroll={false} className="formulaire-rapport">
             <label className="champ champ-en-ligne">
               Rapport pour l&apos;année :
-              <input name="annee" type="number" min="2026" max={anneeCourante} defaultValue={anneeCourante} required />
+              <input name="annee" type="number" defaultValue={saisie ?? anneeCourante} required />
             </label>
             <button type="submit" className="btn-action">
               Produire le rapport
             </button>
-          </Formulaire>
+            {!validation.ok && <BoiteMessages etat={{ ok: false, message: validation.message }} />}
+          </Form>
           <div className="accueil-boite zone-rapport">
-            <p>Le rapport des ventes pour l&apos;année sélectionnée s&apos;affichera ici (#87).</p>
+            {validation.ok && rapport ? (
+              <RapportVentes annee={validation.annee} rapport={rapport} />
+            ) : (
+              <p>Choisissez une année pour afficher le rapport des ventes.</p>
+            )}
           </div>
         </section>
       </div>
