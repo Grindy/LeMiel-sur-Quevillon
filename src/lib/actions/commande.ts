@@ -17,7 +17,7 @@ import {
   messageStockInsuffisant,
 } from "@/lib/commande";
 import { prisma } from "@/lib/prisma";
-import { creerSessionCheckout } from "@/lib/services/checkout";
+import { creerSessionCheckout, expirerSessionsCheckout } from "@/lib/services/checkout";
 import { libererReservation, reserverProduit } from "@/lib/services/reservation";
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
 import { obtenirSession } from "@/lib/session";
@@ -43,7 +43,7 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
     // Lecture seule, hors de la transaction : ventes payées de l'année pour le seuil (RM-17)
     const ventesAnneeEnCents = await ventesBrutesAnnee(anneeCivile(maintenant));
 
-    const commande = await prisma.$transaction(async (tx) => {
+    const { commande, sessionsAExpirer } = await prisma.$transaction(async (tx) => {
       // 1. Adresse du client connecté seulement (RM-08), revalidée (RM-03)
       const adresse = await tx.adresse.findFirst({ where: { id: adresseId, utilisateurId } });
       if (!adresse) throw new RefusCommande(MESSAGE_ADRESSE_INTROUVABLE);
@@ -51,11 +51,19 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
 
       // 2. Une seule commande en attente par client : un 2e clic sur « Payer » (ou un retour de
       //    Stripe suivi d'un nouvel essai) annule la précédente et remet son stock (RM-02).
+      //    Sa session Stripe est gardée pour être expirée après la transaction (étape 7) : sinon
+      //    elle resterait payable jusqu'à 31 min pour une commande annulée dont le stock a pu être
+      //    vendu à quelqu'un d'autre (survente).
       const enAttente = await tx.commande.findMany({
         where: { utilisateurId, statut: "EN_ATTENTE" },
-        select: { id: true },
+        select: { id: true, stripeCheckoutSessionId: true },
       });
-      for (const { id } of enAttente) await libererReservation(tx, id);
+      const sessionsAExpirer: string[] = [];
+      for (const { id, stripeCheckoutSessionId } of enAttente) {
+        if ((await libererReservation(tx, id)) && stripeCheckoutSessionId) {
+          sessionsAExpirer.push(stripeCheckoutSessionId);
+        }
+      }
 
       // 3. Lignes du panier, dans un ordre fixe (par produit) : deux transactions verrouillent
       //    les produits dans le même ordre, ce qui évite les interblocages.
@@ -88,7 +96,7 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
 
       // 6. Commande EN_ATTENTE avec ses lignes copiées (RM-07) et expireLe = +30 min (RM-02).
       //    Le panier n'est pas vidé ici : il le sera quand le paiement sera confirmé (#63).
-      return tx.commande.create({
+      const commande = await tx.commande.create({
         data: construireCommande({ utilisateurId, lignes, adresse, ventesAnneeEnCents, maintenant }),
         select: {
           id: true,
@@ -101,12 +109,19 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
           },
         },
       });
+      return { commande, sessionsAExpirer };
     });
 
     revalidatePath("/panier");
     revalidatePath("/produits");
 
-    // 7. Session Stripe Checkout (#60), hors de la transaction (appel réseau). Si Stripe refuse,
+    // 7. Sessions Stripe des commandes annulées à l'étape 2 : expirées pour qu'elles ne puissent
+    //    plus être payées. Hors de la transaction (appel réseau); une erreur est seulement
+    //    journalisée (ex. session déjà expirée). Dernier filet : un paiement reçu pour une commande
+    //    ANNULEE est traité par le webhook (#63).
+    await expirerSessionsCheckout(sessionsAExpirer);
+
+    // 8. Session Stripe Checkout (#60), hors de la transaction (appel réseau). Si Stripe refuse,
     //    la commande est annulée et le stock remis tout de suite, sans attendre les 30 minutes.
     let urlPaiement: string;
     try {

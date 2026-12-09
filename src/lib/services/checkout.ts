@@ -61,3 +61,19 @@ export async function creerSessionCheckout(params: {
   }
   return session.url;
 }
+
+// Expire les sessions Stripe de commandes annulées (2e clic sur « Payer », RM-02) pour qu'elles ne
+// puissent plus être payées. Une erreur (session déjà expirée, déjà payée, réseau) est journalisée
+// sans bloquer la nouvelle commande : le webhook (#63) traite un paiement reçu pour une commande
+// ANNULEE.
+export async function expirerSessionsCheckout(sessionIds: string[]): Promise<void> {
+  await Promise.all(
+    sessionIds.map(async (id) => {
+      try {
+        await stripe().checkout.sessions.expire(id);
+      } catch (erreur) {
+        console.error(`Session Stripe ${id} d'une commande annulée non expirée :`, erreur);
+      }
+    }),
+  );
+}
