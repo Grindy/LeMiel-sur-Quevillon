@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { validerImage, validerProduit, type ProduitValide } from "@/lib/produit";
 import { exigerAdministrateur } from "@/lib/session";
 import { stockageImagesConfigure, supprimerImageProduit, televerserImageProduit } from "@/lib/services/images";
-import { ACTION_A_VENIR, type EtatAction } from "./etat";
+import type { EtatAction } from "./etat";
 
 const ERREUR_ENREGISTREMENT: EtatAction = {
   ok: false,
@@ -131,11 +131,4 @@ export async function modifierProduit(_etat: EtatAction, formData: FormData): Pr
 
   rafraichirPages();
   return { ok: true, message: `« ${champs.nom} » est modifié.` };
-}
-
-// Champ « annee » (refuser une année future ou antérieure à 2026, US-16) — #86, #87
-export async function produireRapport(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  await exigerAdministrateur();
-  void formData;
-  return ACTION_A_VENIR;
 }

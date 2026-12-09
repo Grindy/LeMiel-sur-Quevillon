@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estAmiDuRucher } from "@/lib/abonnement";
+import { abonnementEncoreFacture, estAmiDuRucher } from "@/lib/abonnement";
 
 const maintenant = new Date("2026-12-05T12:00:00-05:00");
 const jours = (n: number) => new Date(maintenant.getTime() + n * 24 * 60 * 60 * 1000);
@@ -34,5 +34,26 @@ describe("estAmiDuRucher (RM-05, RM-06)", () => {
 
   it.each(["IMPAYE", "ANNULE", "INCOMPLET"] as const)("%s → non, même avec une date de grâce future", (statut) => {
     expect(estAmiDuRucher({ statut, graceJusquA: jours(3) }, maintenant)).toBe(false);
+  });
+});
+
+describe("abonnementEncoreFacture (US-28)", () => {
+  it("sans abonnement → non", () => {
+    expect(abonnementEncoreFacture(null)).toBe(false);
+  });
+
+  it("ACTIF, EN_RETARD ou IMPAYE et pas annulé → oui", () => {
+    for (const statut of ["ACTIF", "EN_RETARD", "IMPAYE"] as const) {
+      expect(abonnementEncoreFacture({ statut, annuleFinPeriode: false })).toBe(true);
+    }
+  });
+
+  it("annulé pour la fin de la période (RM-09) → non", () => {
+    expect(abonnementEncoreFacture({ statut: "ACTIF", annuleFinPeriode: true })).toBe(false);
+  });
+
+  it("ANNULE ou INCOMPLET → non", () => {
+    expect(abonnementEncoreFacture({ statut: "ANNULE", annuleFinPeriode: false })).toBe(false);
+    expect(abonnementEncoreFacture({ statut: "INCOMPLET", annuleFinPeriode: false })).toBe(false);
   });
 });

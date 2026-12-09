@@ -27,7 +27,7 @@ export async function listerProduitsAdmin(maintenant: Date = new Date()): Promis
 }
 
 // Exemplaires vendus par produit pendant l'année civile : lignes des commandes PAYEE seulement
-// (même règle que ventesBrutesAnnee). Le rapport détaillé des ventes reste à faire (#86).
+// (même règle que ventesBrutesAnnee et que le rapport annuel, rapportVentesAnnee).
 async function quantitesVenduesAnnee(annee: number): Promise<Map<string, number>> {
   const { debut, fin } = bornesAnneeCivile(annee);
   const groupes = await prisma.ligneCommande.groupBy({
