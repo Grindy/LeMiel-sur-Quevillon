@@ -217,7 +217,10 @@ async function PopupPaiement({
     // dernière erreur de paiement de la session qui distingue les deux cas.
     const session = await obtenirSession();
     const etat = session && numeroCommande ? await etatPaiementNonFinalise(session.utilisateur.id, numeroCommande) : null;
-    const reserve = etat?.statut === "EN_ATTENTE";
+    // Réservée seulement si l'heure de fin n'est pas passée : Stripe peut envoyer
+    // checkout.session.expired quelques minutes après l'expiration (et jamais en local sans
+    // npm run stripe:ecouter), donc la commande peut encore être EN_ATTENTE après expireLe.
+    const reserve = etat?.statut === "EN_ATTENTE" && etat.expireLe > new Date();
 
     if (etat?.refus) {
       return (
