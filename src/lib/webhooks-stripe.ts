@@ -6,7 +6,9 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
-import { traiterAvecIdempotence, type Gestionnaire } from "@/lib/idempotence-webhook";
+import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } from "@/lib/idempotence-webhook";
+import { courrielLivraison, envoyerCourriel } from "@/lib/courriel";
+import { genererRecu } from "@/lib/courriels/recu";
 import { analyserSessionTerminee } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
 import { reserverDeNouveau } from "@/lib/services/reservation";
@@ -32,8 +34,13 @@ const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
 //   l'expiration de la session) : son stock a été remis. On le réserve de nouveau; s'il manque, le
 //   client est remboursé automatiquement pour ne jamais vendre plus que le stock (RM-01).
 // - Commande déjà PAYEE ou REMBOURSEE : rien (événement en double, déjà couvert par RM-14).
-// Les courriels (reçu #72, copie au livreur #73) seront ajoutés avec ctx.apres().
-async function traiterPaiementCommande(evenement: Stripe.Event, { tx }: { tx: Prisma.TransactionClient }) {
+// - Après la validation de la transaction (ctx.apres, ENF-07) : reçu au client (US-04, #72) et copie
+//   au bénévole livreur (US-07, #73). Chaque courriel a sa clé d'idempotence chez Resend : un
+//   événement rejoué (#74) n'en envoie pas un deuxième.
+async function traiterPaiementCommande(
+  evenement: Stripe.Event,
+  { tx, apres }: ContexteEvenement<Prisma.TransactionClient>,
+) {
   const session = evenement.data.object as Stripe.Checkout.Session;
   const analyse = analyserSessionTerminee(session);
   if (analyse.type !== "payee") {
@@ -83,6 +90,33 @@ async function traiterPaiementCommande(evenement: Stripe.Event, { tx }: { tx: Pr
     await tx.produitPanier.deleteMany({ where: { panierId: panier.id } });
     await tx.panier.update({ where: { id: panier.id }, data: { codePromoId: null } });
   }
+
+  // Données du reçu lues dans la transaction (commande telle que payée), envoi après la validation
+  const payee = await tx.commande.findUniqueOrThrow({
+    where: { id: commande.id },
+    include: {
+      lignes: { orderBy: { nomProduit: "asc" } },
+      codePromo: { select: { code: true } },
+      utilisateur: { select: { prenom: true, courriel: true } },
+    },
+  });
+  const client = { prenom: payee.utilisateur.prenom, courriel: payee.utilisateur.courriel };
+  const codePromo = payee.codePromo?.code;
+
+  // Deux tâches séparées : l'échec de l'une n'empêche pas l'autre (chacune est journalisée)
+  apres(async () => {
+    const recu = genererRecu(payee, client, { codePromo });
+    await envoyerCourriel({ a: client.courriel, ...recu, cleIdempotence: `recu-${payee.id}` });
+  });
+  apres(async () => {
+    const copie = genererRecu(payee, client, { codePromo, pourLivreur: true });
+    await envoyerCourriel({
+      a: courrielLivraison(),
+      ...copie,
+      repondreA: client.courriel, // le bénévole peut répondre directement au client
+      cleIdempotence: `livraison-${payee.id}`,
+    });
+  });
 }
 
 export function traiterEvenementStripe(evenement: Stripe.Event) {
