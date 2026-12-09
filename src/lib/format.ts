@@ -40,6 +40,21 @@ export function formaterDate(date: Date): string {
   return formateurDate.format(date);
 }
 
+// Heure à la québécoise, comme dans les maquettes (« 15h20 »), à l'heure du Québec peu importe le
+// fuseau du serveur (Vercel est en UTC). Ex. fin de la réservation d'une commande (RM-02, #68).
+const formateurHeure = new Intl.DateTimeFormat("fr-CA", {
+  hour: "numeric",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "America/Toronto",
+});
+
+export function formaterHeure(date: Date): string {
+  const parties = formateurHeure.formatToParts(date);
+  const valeur = (type: string) => parties.find((p) => p.type === type)?.value ?? "";
+  return `${valeur("hour")}h${valeur("minute")}`;
+}
+
 // Libellés des statuts de commande affichés au client (US-27)
 const libellesStatutCommande: Record<StatutCommande, string> = {
   EN_ATTENTE: "En attente de paiement",

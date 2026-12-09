@@ -11,7 +11,7 @@ import { courrielLivraison, envoyerCourriel } from "@/lib/courriel";
 import { genererRecu } from "@/lib/courriels/recu";
 import { analyserSessionTerminee } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
-import { reserverDeNouveau } from "@/lib/services/reservation";
+import { libererReservation, reserverDeNouveau } from "@/lib/services/reservation";
 import { stripe } from "@/lib/stripe";
 
 export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionClient>;
@@ -19,12 +19,24 @@ export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionCl
 // Un gestionnaire par type d'événement de la section 3.5 du cahier. Il ne fait que le travail de BD
 // avec ctx.tx; les courriels passent par ctx.apres(). Ajouter le type aussi à la liste de
 // scripts/ecouter-stripe.ts.
-// À venir : checkout.session.completed en mode abonnement (#79), checkout.session.expired (#64),
-// invoice.paid (#79), invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82),
+// À venir : checkout.session.completed en mode abonnement (#79), invoice.paid (#79), invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82),
 // charge.refunded (#88).
 const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
   "checkout.session.completed": traiterPaiementCommande,
+  "checkout.session.expired": traiterSessionExpiree,
 };
+
+// Session de paiement expirée (RM-02, #64) : 30 min sans paiement, ou session expirée par le site
+// (2e « Payer », #60). La commande EN_ATTENTE passe à ANNULEE et ses produits reviennent en stock.
+// Sans effet si elle est déjà annulée (2e « Payer ») ou payée : libererReservation ne change que
+// les commandes EN_ATTENTE, donc le stock n'est jamais remis deux fois.
+async function traiterSessionExpiree(evenement: Stripe.Event, { tx }: ContexteEvenement<Prisma.TransactionClient>) {
+  const session = evenement.data.object as Stripe.Checkout.Session;
+  if (session.mode !== "payment") return; // abonnement : rien n'est réservé
+  const commandeId = session.metadata?.commandeId || session.client_reference_id;
+  if (!commandeId) return;
+  await libererReservation(tx, commandeId);
+}
 
 // Paiement d'une commande confirmé par Stripe (US-02, #63, RM-15 : seulement par ce webhook signé).
 // - Commande EN_ATTENTE : PAYEE, payeeLe = moment du paiement, identifiants Stripe enregistrés, panier
