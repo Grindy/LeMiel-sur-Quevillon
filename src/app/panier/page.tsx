@@ -9,7 +9,7 @@ import { appliquerCodePromo } from "@/lib/actions/panier";
 import { obtenirSession } from "@/lib/session";
 import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
 import { listerAdresses } from "@/lib/services/adresses";
-import { listerCommandes } from "@/lib/services/commandes";
+import { obtenirCommandeDeSession } from "@/lib/services/commandes";
 import { formaterPrix, libelleSaison } from "@/lib/format";
 import { verifierQuantitePanier } from "@/lib/panier";
 
@@ -18,12 +18,13 @@ export const metadata: Metadata = {
 };
 
 type PanierProps = {
-  // Retour de Stripe : ?paiement=succes | abandon | refus
-  searchParams: Promise<{ paiement?: string }>;
+  // Retour de Stripe : ?paiement=succes&session_id=cs_… | abandon | refus
+  searchParams: Promise<{ paiement?: string; session_id?: string | string[] }>;
 };
 
 export default async function Panier({ searchParams }: PanierProps) {
-  const { paiement } = await searchParams;
+  const { paiement, session_id } = await searchParams;
+  const sessionStripe = typeof session_id === "string" ? session_id : undefined;
   const session = await obtenirSession();
   const lignes = await obtenirPanier(session?.utilisateur.id ?? null);
   const recap = await calculerRecapitulatif(lignes);
@@ -155,29 +156,43 @@ export default async function Panier({ searchParams }: PanierProps) {
         </section>
       </div>
 
-      {paiement && <PopupPaiement paiement={paiement} utilisateurId={session?.utilisateur.id} />}
+      {paiement && <PopupPaiement paiement={paiement} sessionStripe={sessionStripe} />}
     </div>
   );
 }
 
 // Popups des maquettes affichées au retour de Stripe (#65, #68, #64)
-async function PopupPaiement({ paiement, utilisateurId }: { paiement: string; utilisateurId?: string }) {
+async function PopupPaiement({ paiement, sessionStripe }: { paiement: string; sessionStripe?: string }) {
   if (paiement === "succes") {
+    // Confirmation (maquette LMSQConfirmation, #65) : commande de la session Stripe du retour
     const session = await obtenirSession();
-    // Démo : dernière commande payée. La branche CRUD lira la commande de la session Stripe.
-    const [commande] = utilisateurId ? await listerCommandes(utilisateurId) : [];
+    const commande =
+      session && sessionStripe ? await obtenirCommandeDeSession(session.utilisateur.id, sessionStripe) : null;
+    // Le client peut revenir de Stripe avant le webhook (#63) : la commande est alors encore en attente
+    const enConfirmation = commande?.statut === "EN_ATTENTE";
     return (
       <Popup titre={`Merci de votre commande${session ? ` ${session.utilisateur.prenom}` : ""}!`} type="succes" fermerHref="/">
         {commande && (
-          <p>
-            Commande #{commande.numero}
-            <br />
-            {formaterPrix(commande.totalEnCents)}
-          </p>
+          <>
+            <p>
+              Commande #{commande.numero}
+              <br />
+              {formaterPrix(commande.totalEnCents)}
+            </p>
+            <ul className="popup-liste">
+              {commande.lignes.map((l) => (
+                <li key={`${l.nomProduit}-${l.formatProduit}`}>
+                  {l.quantite} × {l.nomProduit} ({l.formatProduit})
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {session && (
           <p>
-            Reçu envoyé par courriel à l&apos;adresse :
+            {enConfirmation
+              ? "Votre paiement est en cours de confirmation. Le reçu sera envoyé par courriel à l'adresse :"
+              : "Reçu envoyé par courriel à l'adresse :"}
             <br />
             {session.utilisateur.courriel}
           </p>
