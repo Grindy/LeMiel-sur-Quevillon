@@ -52,7 +52,15 @@ export default async function Admin({ searchParams }: AdminProps) {
           <Form action="/admin" scroll={false} className="formulaire-rapport">
             <label className="champ champ-en-ligne">
               Rapport pour l&apos;année :
-              <input name="annee" type="number" defaultValue={saisie ?? anneeCourante} required />
+              {/* key : le champ est recréé à chaque année, sinon un retour arrière du navigateur
+                  garderait la dernière valeur saisie (defaultValue n'est pas réappliqué) */}
+              <input
+                key={saisie ?? anneeCourante}
+                name="annee"
+                type="number"
+                defaultValue={saisie ?? anneeCourante}
+                required
+              />
             </label>
             <button type="submit" className="btn-action">
               Produire le rapport

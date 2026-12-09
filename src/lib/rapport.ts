@@ -52,13 +52,15 @@ export type TotauxRapport = Omit<LigneRapport, "cle" | "nomProduit" | "formatPro
 
 export type Rapport = { lignes: LigneRapport[]; totaux: TotauxRapport };
 
-// Une ligne par produit et par prix unitaire : si le prix d'un produit a changé pendant l'année,
-// chaque prix a sa ligne, pour que « quantité × prix unitaire = total brut » reste vrai.
-// Lignes triées par nom, format, puis prix.
+// Une ligne par produit, par libellé et par prix unitaire : si le prix d'un produit a changé pendant
+// l'année, chaque prix a sa ligne, pour que « quantité × prix unitaire = total brut » reste vrai.
+// Le nom et le format font aussi partie de la clé (copies prises à l'achat, RM-07) : un produit
+// renommé pendant l'année a une ligne par nom, au lieu d'un libellé qui dépendrait de l'ordre de
+// lecture des lignes. Lignes triées par nom, format, puis prix.
 export function construireRapport(vendues: LigneVendue[]): Rapport {
   const parCle = new Map<string, LigneRapport>();
   for (const v of vendues) {
-    const cle = `${v.produitId}|${v.prixUnitaireEnCents}`;
+    const cle = JSON.stringify([v.produitId, v.nomProduit, v.formatProduit, v.prixUnitaireEnCents]);
     const ligne = parCle.get(cle) ?? {
       cle,
       nomProduit: v.nomProduit,

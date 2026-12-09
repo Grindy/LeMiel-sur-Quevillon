@@ -34,7 +34,7 @@ export default function RapportVentes({ annee, rapport }: { annee: number; rappo
               <td className="nombre">{l.quantite}</td>
               <td className="nombre">{formaterPrix(l.prixUnitaireEnCents)}</td>
               <td className="nombre">{formaterPrix(l.brutEnCents)}</td>
-              {avecRabais && <td className="nombre">{formaterPrix(-l.rabaisEnCents)}</td>}
+              {avecRabais && <td className="nombre">{formaterRabais(l.rabaisEnCents)}</td>}
               <td className="nombre">{formaterPrix(l.tpsEnCents)}</td>
               <td className="nombre">{formaterPrix(l.tvqEnCents)}</td>
             </tr>
@@ -48,7 +48,7 @@ export default function RapportVentes({ annee, rapport }: { annee: number; rappo
             <td className="nombre">{totaux.quantite}</td>
             <td />
             <td className="nombre">{formaterPrix(totaux.brutEnCents)}</td>
-            {avecRabais && <td className="nombre">{formaterPrix(-totaux.rabaisEnCents)}</td>}
+            {avecRabais && <td className="nombre">{formaterRabais(totaux.rabaisEnCents)}</td>}
             <td className="nombre">{formaterPrix(totaux.tpsEnCents)}</td>
             <td className="nombre">{formaterPrix(totaux.tvqEnCents)}</td>
           </tr>
@@ -56,4 +56,9 @@ export default function RapportVentes({ annee, rapport }: { annee: number; rappo
       </table>
     </div>
   );
+}
+
+// Rabais affiché en négatif; 0 reste « 0,00 $ » (formaterPrix(-0) donnerait « -0,00 $ »)
+function formaterRabais(rabaisEnCents: number) {
+  return formaterPrix(rabaisEnCents ? -rabaisEnCents : 0);
 }

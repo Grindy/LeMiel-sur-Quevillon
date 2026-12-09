@@ -74,6 +74,18 @@ describe("construireRapport (US-16)", () => {
     ]);
   });
 
+  it("sépare les noms différents d'un même produit (produit renommé pendant l'année)", () => {
+    const { lignes } = construireRapport([
+      ligne({ quantite: 1, nomProduit: "Miel brut" }),
+      ligne({ quantite: 2, nomProduit: "Miel cru" }),
+      ligne({ quantite: 3, nomProduit: "Miel brut" }),
+    ]);
+    expect(lignes.map((l) => [l.nomProduit, l.quantite])).toEqual([
+      ["Miel brut", 4],
+      ["Miel cru", 2],
+    ]);
+  });
+
   it("trie par nom puis format, et la ligne des totaux est la somme des lignes", () => {
     const rapport = construireRapport([
       ligne({ produitId: "miel-1kg", formatProduit: "1 kg", prixUnitaireEnCents: 2000, quantite: 1 }),
