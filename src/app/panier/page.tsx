@@ -10,7 +10,8 @@ import { obtenirSession } from "@/lib/session";
 import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
 import { listerAdresses } from "@/lib/services/adresses";
 import { obtenirCommandeDeSession } from "@/lib/services/commandes";
-import { formaterPrix, libelleSaison } from "@/lib/format";
+import { etatPaiementNonFinalise } from "@/lib/services/checkout";
+import { formaterHeure, formaterPrix, libelleSaison, lireNumeroCommande } from "@/lib/format";
 import { verifierQuantitePanier } from "@/lib/panier";
 
 export const metadata: Metadata = {
@@ -18,13 +19,14 @@ export const metadata: Metadata = {
 };
 
 type PanierProps = {
-  // Retour de Stripe : ?paiement=succes&session_id=cs_… | abandon | refus
-  searchParams: Promise<{ paiement?: string; session_id?: string | string[] }>;
+  // Retour de Stripe : ?paiement=succes&session_id=cs_… ou ?paiement=abandon&commande=12
+  searchParams: Promise<{ paiement?: string; session_id?: string | string[]; commande?: string | string[] }>;
 };
 
 export default async function Panier({ searchParams }: PanierProps) {
-  const { paiement, session_id } = await searchParams;
+  const { paiement, session_id, commande } = await searchParams;
   const sessionStripe = typeof session_id === "string" ? session_id : undefined;
+  const numeroCommande = typeof commande === "string" ? lireNumeroCommande(commande) : null;
   const session = await obtenirSession();
   const lignes = await obtenirPanier(session?.utilisateur.id ?? null);
   const recap = await calculerRecapitulatif(lignes);
@@ -156,13 +158,21 @@ export default async function Panier({ searchParams }: PanierProps) {
         </section>
       </div>
 
-      {paiement && <PopupPaiement paiement={paiement} sessionStripe={sessionStripe} />}
+      {paiement && <PopupPaiement paiement={paiement} sessionStripe={sessionStripe} numeroCommande={numeroCommande} />}
     </div>
   );
 }
 
 // Popups des maquettes affichées au retour de Stripe (#65, #68, #64)
-async function PopupPaiement({ paiement, sessionStripe }: { paiement: string; sessionStripe?: string }) {
+async function PopupPaiement({
+  paiement,
+  sessionStripe,
+  numeroCommande,
+}: {
+  paiement: string;
+  sessionStripe?: string;
+  numeroCommande: number | null;
+}) {
   if (paiement === "succes") {
     // Confirmation (maquette LMSQConfirmation, #65) : commande de la session Stripe du retour
     const session = await obtenirSession();
@@ -202,21 +212,31 @@ async function PopupPaiement({ paiement, sessionStripe }: { paiement: string; se
   }
 
   if (paiement === "abandon") {
-    // Démo : l'heure viendra de Commande.expireLe (réservation de 30 min, RM-02)
+    // Retour par le lien de Stripe (cancel_url) : carte refusée (#68, maquette LMSQRefus) ou simple
+    // abandon (maquette LMSQAbandon). Stripe garde le client sur sa page après un refus : c'est la
+    // dernière erreur de paiement de la session qui distingue les deux cas.
+    const session = await obtenirSession();
+    const etat = session && numeroCommande ? await etatPaiementNonFinalise(session.utilisateur.id, numeroCommande) : null;
+    const reserve = etat?.statut === "EN_ATTENTE";
+
+    if (etat?.refus) {
+      return (
+        <Popup titre="Carte refusée" type="erreur" fermerHref="/panier">
+          <p>{etat.refus}</p>
+          {reserve && (
+            <p>Le contenu de votre panier est réservé jusqu&apos;à {formaterHeure(etat.expireLe)}.</p>
+          )}
+        </Popup>
+      );
+    }
     return (
       <Popup titre="Paiement abandonné" type="erreur" fermerHref="/panier">
         <p>
-          Votre paiement n&apos;a pas été finalisé. Le contenu de votre panier est réservé
-          jusqu&apos;à 15h20.
+          Votre paiement n&apos;a pas été finalisé.{" "}
+          {reserve
+            ? `Le contenu de votre panier est réservé jusqu'à ${formaterHeure(etat.expireLe)}.`
+            : "Vous pouvez reprendre le paiement à partir de votre panier."}
         </p>
-      </Popup>
-    );
-  }
-
-  if (paiement === "refus") {
-    return (
-      <Popup titre="Carte refusée" type="erreur" fermerHref="/panier">
-        <p>Réessayez avec une autre carte.</p>
       </Popup>
     );
   }
