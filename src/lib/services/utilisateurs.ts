@@ -6,7 +6,9 @@ import "server-only";
 // pour recevoir le webhook). Un même compte reçu deux fois ne crée qu'une seule fiche.
 
 import { Prisma, type Utilisateur } from "@prisma/client";
+import { donneesAnonymisees } from "@/lib/anonymisation";
 import { prisma } from "@/lib/prisma";
+import { libererReservation } from "@/lib/services/reservation";
 
 export type DonneesClerk = {
   clerkId: string;
@@ -48,4 +50,36 @@ export async function synchroniserUtilisateur(donnees: DonneesClerk): Promise<Ut
     }
     throw erreur;
   }
+}
+
+// Anonymise le compte (US-28, ENF-05) : valeurs neutres, clerkId vidé, anonymiseLe rempli, adresses
+// et panier supprimés. Les commandes sont conservées pour la comptabilité (rapport annuel, US-16);
+// elles gardent leur copie de la livraison (Commande.livraison*) et leur adresseId devient null.
+// Les commandes EN_ATTENTE sont annulées et leur stock est remis (RM-02) : la personne ne pourra plus
+// payer, inutile d'attendre l'expiration de la session Stripe.
+// Appelée par l'action « Supprimer mes données » et par le webhook user.deleted de Clerk : les deux
+// peuvent arriver en même temps. Le marquage se fait en premier, sous condition (anonymiseLe null),
+// donc un seul des deux fait le travail. Renvoie false si la fiche n'existe pas ou était déjà anonymisée.
+export async function anonymiserUtilisateur(cle: { id: string } | { clerkId: string }): Promise<boolean> {
+  const fiche = await prisma.utilisateur.findUnique({ where: cle, select: { id: true } });
+  if (!fiche) return false;
+  const utilisateurId = fiche.id;
+
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.utilisateur.updateMany({
+      where: { id: utilisateurId, anonymiseLe: null },
+      data: donneesAnonymisees(utilisateurId),
+    });
+    if (count === 0) return false;
+
+    const enAttente = await tx.commande.findMany({
+      where: { utilisateurId, statut: "EN_ATTENTE" },
+      select: { id: true },
+    });
+    for (const { id } of enAttente) await libererReservation(tx, id);
+
+    await tx.adresse.deleteMany({ where: { utilisateurId } });
+    await tx.panier.deleteMany({ where: { utilisateurId } }); // ses lignes suivent (onDelete: Cascade)
+    return true;
+  });
 }

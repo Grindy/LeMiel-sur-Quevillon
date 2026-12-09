@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
 import GestionAdresses from "./GestionAdresses";
 import InfosPersonnelles from "./InfosPersonnelles";
+import SupprimerCompte from "./SupprimerCompte";
 import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
@@ -126,6 +127,12 @@ export default async function Compte() {
               </>
             )}
           </div>
+        </section>
+
+        {/* Suppression des données personnelles (US-28, Loi 25) : avertissement et confirmation (#97) */}
+        <section className="accueil-section">
+          <h2 className="accueil-titre">Vos données personnelles</h2>
+          <SupprimerCompte />
         </section>
 
         {/* Ferme la session Clerk et revient à l'accueil */}

@@ -8,9 +8,10 @@
 import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { abonnementEncoreFacture } from "@/lib/abonnement";
 import { validerInfosPersonnelles } from "@/lib/infos-personnelles";
 import { prisma } from "@/lib/prisma";
-import { courrielPrincipal } from "@/lib/services/utilisateurs";
+import { anonymiserUtilisateur, courrielPrincipal } from "@/lib/services/utilisateurs";
 import { obtenirSession } from "@/lib/session";
 import type { EtatAction } from "./etat";
 
@@ -80,4 +81,48 @@ export async function synchroniserCourriel(): Promise<EtatAction> {
 
   revalidatePath("/compte");
   return { ok: true, message: "Votre courriel est modifié." };
+}
+
+// « Supprimer mes données » (US-28, #95) : anonymise la fiche et supprime le compte Clerk, après la
+// confirmation demandée dans SupprimerCompte (#97). Le navigateur déconnecte ensuite la personne.
+// Ordre : Clerk d'abord. Si Clerk refuse, rien n'a changé et la personne peut réessayer. Si la BD
+// échoue après, le webhook user.deleted de Clerk refait l'anonymisation. (Dans l'ordre inverse, un
+// échec chez Clerk laisserait un compte Clerk actif; utilisateurCourant() lui recréerait une fiche.)
+export async function supprimerMesDonnees(): Promise<EtatAction> {
+  const session = await obtenirSession();
+  if (!session) return { ok: false, message: "Connectez-vous pour supprimer vos données." };
+  const { utilisateur } = session;
+
+  // En attendant l'annulation automatique chez Stripe (#96) : sans elle, l'abonnement continuerait
+  // d'être facturé après la suppression du compte.
+  const abonnement = await prisma.abonnement.findUnique({ where: { utilisateurId: utilisateur.id } });
+  if (abonnementEncoreFacture(abonnement)) {
+    return {
+      ok: false,
+      message:
+        "Votre abonnement aux Amis du Rûcher est encore actif. Annulez-le d'abord avec « Gérer mon abonnement », puis revenez supprimer vos données.",
+    };
+  }
+
+  try {
+    if (utilisateur.clerkId) {
+      const clerk = await clerkClient();
+      try {
+        await clerk.users.deleteUser(utilisateur.clerkId);
+      } catch (erreur) {
+        // Déjà supprimé chez Clerk (ex. double clic) : on continue avec la BD
+        if ((erreur as { status?: number }).status !== 404) throw erreur;
+      }
+    }
+    // false : fiche absente (utilisateur du mode démo) ou déjà anonymisée par le webhook
+    const anonymise = await anonymiserUtilisateur({ id: utilisateur.id });
+    if (!anonymise && !utilisateur.clerkId) {
+      return { ok: false, message: "Ce compte n'existe pas dans la base de données (mode démo)." };
+    }
+  } catch (erreur) {
+    console.error("Suppression des données impossible :", erreur);
+    return { ok: false, message: "Vos données n'ont pas pu être supprimées. Veuillez réessayer." };
+  }
+
+  return { ok: true, message: "Vos données personnelles sont supprimées. Au revoir!" };
 }
