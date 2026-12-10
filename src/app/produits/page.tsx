@@ -3,6 +3,9 @@ import Image from "next/image";
 import Banniere from "../components/Banniere";
 import AjoutPanier from "../components/AjoutPanier";
 import { listerProduitsCatalogue } from "@/lib/services/produits";
+import { obtenirQuantitesClient } from "@/lib/services/panier";
+import { obtenirSession } from "@/lib/session";
+import { quantiteRestanteAAjouter, stockDisponiblePourClient } from "@/lib/panier";
 import { formaterPrix, libelleSaison } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -10,7 +13,14 @@ export const metadata: Metadata = {
 };
 
 export default async function Produits() {
-  const produits = await listerProduitsCatalogue();
+  const session = await obtenirSession();
+  // Quantité déjà dans le panier du client et exemplaires qu'il a réservés, par produit (#140),
+  // y compris les réservations d'un produit retiré du panier depuis. Invité : rien, en attendant le
+  // panier d'invité (#120).
+  const [produits, quantitesClient] = await Promise.all([
+    listerProduitsCatalogue(),
+    obtenirQuantitesClient(session?.utilisateur.id ?? null),
+  ]);
 
   return (
     <div className="accueil">
@@ -21,7 +31,11 @@ export default async function Produits() {
           <div className="carte-blanche">Aucun produit n&apos;est offert pour le moment.</div>
         )}
         {produits.map((produit) => {
-          const epuise = produit.statut === "EPUISE" || produit.quantiteDisponible === 0;
+          const { dansLePanier = 0, reserve = 0 } = quantitesClient.get(produit.id) ?? {};
+          // Épuisé pour ce client : les exemplaires qu'il a réservés restent à lui (#59), même si le
+          // produit est EPUISE pour les autres. Même calcul que ajouterAuPanier.
+          const epuise = stockDisponiblePourClient(produit, reserve) === 0;
+          const quantiteRestante = quantiteRestanteAAjouter(produit, dansLePanier, reserve);
 
           return (
             <section key={produit.id} className="accueil-section">
@@ -68,7 +82,7 @@ export default async function Produits() {
                   <AjoutPanier
                     produitId={produit.id}
                     nomProduit={produit.nom}
-                    stock={produit.quantiteDisponible}
+                    quantiteRestante={quantiteRestante}
                     epuise={epuise}
                   />
                 </div>

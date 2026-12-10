@@ -79,3 +79,34 @@ export async function libererReservation(tx: Transaction, commandeId: string): P
   }
   return true;
 }
+
+// Réserve de nouveau tout le stock d'une commande déjà ANNULEE (stock remis), quand Stripe confirme
+// quand même son paiement (#63 : session payée juste avant son expiration, ou ancien onglet).
+// Tout ou rien : si un produit manque, ce qui a déjà été réservé est remis et on renvoie false.
+// Même ordre de produits que creerCommande, pour éviter les interblocages.
+export async function reserverDeNouveau(tx: Transaction, commandeId: string): Promise<boolean> {
+  const lignes = await tx.ligneCommande.findMany({
+    where: { commandeId },
+    select: { produitId: true, quantite: true },
+    orderBy: { produitId: "asc" },
+  });
+  // Seule la quantité est vérifiée (pas le statut, contrairement à reserverProduit) : le client a
+  // déjà payé, on honore l'achat si le stock existe, même si le produit a été dépublié entre-temps.
+  const reservees: typeof lignes = [];
+  for (const ligne of lignes) {
+    const { count } = await tx.produit.updateMany({
+      where: { id: ligne.produitId, quantiteDisponible: { gte: ligne.quantite } },
+      data: { quantiteDisponible: { decrement: ligne.quantite } },
+    });
+    if (count === 0) {
+      for (const r of reservees) {
+        await tx.produit.update({ where: { id: r.produitId }, data: { quantiteDisponible: { increment: r.quantite } } });
+        await mettreAJourStatut(tx, r.produitId);
+      }
+      return false;
+    }
+    reservees.push(ligne);
+    await mettreAJourStatut(tx, ligne.produitId); // dernier exemplaire → EPUISE
+  }
+  return true;
+}
