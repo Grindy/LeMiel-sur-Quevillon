@@ -101,8 +101,9 @@ export async function supprimerMesDonnees(): Promise<EtatAction> {
   // critère 3, #96), AVANT de supprimer quoi que ce soit : si Stripe ne répond pas, rien n'est
   // supprimé et la personne peut réessayer (sinon son compte serait supprimé et l'abonnement encore
   // facturé). Stripe est la référence : l'abonnement peut y être ouvert sans être encore en BD.
+  let annules = 0;
   try {
-    const annules = await annulerAbonnementsStripe(utilisateur);
+    annules = await annulerAbonnementsStripe(utilisateur);
     if (annules > 0) console.info(`Suppression du compte ${utilisateur.id} : ${annules} abonnement(s) annulé(s) chez Stripe.`);
   } catch (erreur) {
     console.error("Annulation de l'abonnement chez Stripe impossible :", erreur);
@@ -129,6 +130,16 @@ export async function supprimerMesDonnees(): Promise<EtatAction> {
     }
   } catch (erreur) {
     console.error("Suppression des données impossible :", erreur);
+    // L'abonnement est déjà annulé chez Stripe (on ne peut pas le rétablir) : la personne doit le
+    // savoir, sinon elle croirait avoir encore son compte ET son abonnement (revue #160). Le webhook
+    // customer.subscription.deleted (#82) enregistre l'annulation en BD.
+    if (annules > 0) {
+      return {
+        ok: false,
+        message:
+          "Votre abonnement aux Amis du Rûcher a été annulé, mais vos données n'ont pas pu être supprimées. Veuillez réessayer de supprimer vos données.",
+      };
+    }
     return { ok: false, message: "Vos données n'ont pas pu être supprimées. Veuillez réessayer." };
   }
 

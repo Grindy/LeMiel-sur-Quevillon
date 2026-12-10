@@ -112,16 +112,38 @@ export async function supprimerClientStripe(stripeCustomerId: string | null): Pr
 // pour « incomplete »). « canceled » et « incomplete_expired » sont déjà fermés.
 const STATUTS_FERMES = new Set(["canceled", "incomplete_expired"]);
 
+// Expire les sessions Checkout d'abonnement encore ouvertes du client (« Je m'abonne! », #78, et
+// suppression du compte, #96). Une erreur (session payée ou expirée entre-temps) est seulement
+// journalisée : l'appelant vérifie ensuite les abonnements chez Stripe.
+export async function expirerSessionsAbonnementOuvertes(clientStripeId: string): Promise<void> {
+  const ouvertes = await stripe().checkout.sessions.list({ customer: clientStripeId, status: "open", limit: 20 });
+  await Promise.all(
+    ouvertes.data
+      .filter((session) => session.mode === "subscription")
+      .map(async (session) => {
+        try {
+          await stripe().checkout.sessions.expire(session.id);
+        } catch (erreur) {
+          console.error(`Session d'abonnement Stripe ${session.id} non expirée :`, erreur);
+        }
+      }),
+  );
+}
+
 // Annule immédiatement, sans remboursement, les abonnements encore ouverts du client chez Stripe
 // (US-28, critère 3, #96) : la personne qui supprime son compte n'est plus facturée. Pas de prorata
 // ni de facture finale : la période en cours reste payée, sans remboursement. Renvoie le nombre
 // d'abonnements annulés. Lance une erreur si Stripe ne répond pas : l'appelant ne supprime alors
 // rien (sinon le compte serait supprimé et l'abonnement encore facturé).
+// Les pages de paiement « Je m'abonne! » encore ouvertes (autre onglet) sont expirées d'ABORD (revue
+// #160) : sinon elles resteraient payables pour un compte anonymisé. Une page payée juste avant son
+// expiration a créé un abonnement, que la liste lue ensuite contient et qui est donc annulé.
 export async function annulerAbonnementsStripe(
   utilisateur: Pick<Utilisateur, "id" | "stripeCustomerId">,
 ): Promise<number> {
   const clientStripeId = await clientStripeExistant(utilisateur);
   if (!clientStripeId) return 0;
+  await expirerSessionsAbonnementOuvertes(clientStripeId);
   const abonnements = await stripe().subscriptions.list({ customer: clientStripeId, status: "all", limit: 20 });
   const ouverts = abonnements.data.filter((a) => !STATUTS_FERMES.has(a.status));
   for (const abonnement of ouverts) {

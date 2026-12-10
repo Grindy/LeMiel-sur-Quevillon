@@ -140,7 +140,9 @@ export default async function Compte() {
         {/* Suppression des données personnelles (US-28, Loi 25) : avertissement et confirmation (#97) */}
         <section className="accueil-section">
           <h2 className="accueil-titre">Vos données personnelles</h2>
-          <SupprimerCompte abonne={estAbonne} />
+          {/* Abonnement encore ouvert chez Stripe, même en retard après la grâce ou impayé (revue
+              #160) : il sera annulé, donc la personne doit en être prévenue */}
+          <SupprimerCompte abonne={estAbonne || abonnementAGerer} />
         </section>
 
         {/* Ferme la session Clerk et revient à l'accueil */}
