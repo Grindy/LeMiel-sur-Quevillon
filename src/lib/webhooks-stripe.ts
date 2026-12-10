@@ -6,9 +6,17 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
+import {
+  abonnementDeFacture,
+  decisionEnregistrement,
+  donneesAbonnement,
+  estPremiereFacture,
+  type DonneesAbonnement,
+} from "@/lib/abonnement-stripe";
 import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } from "@/lib/idempotence-webhook";
 import { courrielLivraison, envoyerCourriel } from "@/lib/courriel";
 import { genererRecu } from "@/lib/courriels/recu";
+import { genererRecuAbonnement } from "@/lib/courriels/recu-abonnement";
 import { analyserSessionTerminee } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
 import { analyserRemboursement } from "@/lib/remboursement";
@@ -20,13 +28,121 @@ export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionCl
 // Un gestionnaire par type d'événement de la section 3.5 du cahier. Il ne fait que le travail de BD
 // avec ctx.tx; les courriels passent par ctx.apres(). Ajouter le type aussi à la liste de
 // scripts/ecouter-stripe.ts.
-// À venir : checkout.session.completed en mode abonnement (#79), invoice.paid (#79),
-// invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82).
+// À venir : invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82).
 const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
-  "checkout.session.completed": traiterPaiementCommande,
+  "checkout.session.completed": traiterSessionTerminee,
   "checkout.session.expired": traiterSessionExpiree,
+  "invoice.paid": traiterFacturePayee,
   "charge.refunded": traiterRemboursement,
 };
+
+// Session Checkout terminée : paiement d'une commande (#63) ou abonnement (#79)
+function traiterSessionTerminee(evenement: Stripe.Event, ctx: ContexteEvenement<Prisma.TransactionClient>) {
+  const session = evenement.data.object as Stripe.Checkout.Session;
+  return session.mode === "subscription" ? traiterSessionAbonnement(session, ctx) : traiterPaiementCommande(evenement, ctx);
+}
+
+// ─── Abonnement « Amis du Rûcher » (US-11, #79) ─────────────────────────────────────────────────
+// Les deux événements relisent l'abonnement chez Stripe et enregistrent son état actuel
+// (src/lib/abonnement-stripe.ts) : l'ordre d'arrivée ne change rien (invoice.paid arrive souvent
+// avant checkout.session.completed), et un événement rejoué réécrit les mêmes valeurs.
+
+// Abonnement payé dans Stripe Checkout (UC-07, étape 4)
+async function traiterSessionAbonnement(
+  session: Stripe.Checkout.Session,
+  { tx }: ContexteEvenement<Prisma.TransactionClient>,
+) {
+  const abonnementId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+  if (!abonnementId) {
+    console.warn(`Webhook Stripe : session d'abonnement ${session.id} sans abonnement.`);
+    return;
+  }
+  await synchroniserAbonnement(tx, abonnementId);
+}
+
+// Facture d'abonnement payée (UC-07, étape 5) : premier paiement ou renouvellement mensuel. La
+// période est prolongée et un abonnement EN_RETARD redevient ACTIF (US-13, critère 2). Notre reçu
+// est envoyé à chaque paiement (variante de bienvenue au premier); les reçus de Stripe restent
+// désactivés : un seul reçu par paiement (docs/stripe.md, section 7). Rejoué par Stripe, l'événement
+// n'est pas retraité (RM-14), et la clé d'idempotence de Resend bloque un 2e envoi pendant 24 h.
+async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: ContexteEvenement<Prisma.TransactionClient>) {
+  const facture = evenement.data.object as Stripe.Invoice;
+  const abonnementId = abonnementDeFacture(facture);
+  if (!abonnementId) return; // facture qui ne vient pas d'un abonnement
+
+  const enregistre = await synchroniserAbonnement(tx, abonnementId);
+  if (!enregistre) return;
+
+  const { utilisateur, donnees } = enregistre;
+  // Compte supprimé (US-28) : le courriel de la fiche est la valeur neutre; on prend celui de Stripe
+  const courriel = utilisateur.anonymiseLe ? facture.customer_email : utilisateur.courriel;
+  if (!courriel) return;
+
+  const sousTotalEnCents = facture.total_excluding_tax ?? facture.subtotal;
+  const recu = genererRecuAbonnement(
+    {
+      numeroFacture: facture.number,
+      payeeLe: new Date((facture.status_transitions.paid_at ?? evenement.created) * 1000),
+      sousTotalEnCents,
+      taxesEnCents: facture.total - sousTotalEnCents,
+      totalEnCents: facture.total,
+      finPeriode: donnees.finPeriodeCourante,
+      urlFacture: facture.hosted_invoice_url ?? null,
+    },
+    { prenom: utilisateur.prenom, courriel },
+    { bienvenue: estPremiereFacture(facture) },
+  );
+  apres(async () => {
+    await envoyerCourriel({ a: courriel, ...recu, cleIdempotence: `recu-abonnement-${facture.id}` });
+  });
+}
+
+// Relit l'abonnement chez Stripe et l'enregistre dans la ligne Abonnement de son utilisateur (une
+// seule par utilisateur, remplacée au réabonnement). Renvoie null si rien n'est enregistré : statut
+// inconnu, utilisateur introuvable ou ancien abonnement fermé (decisionEnregistrement). Ces cas sont
+// journalisés sans erreur : lever une erreur ferait renvoyer l'événement par Stripe sans fin.
+async function synchroniserAbonnement(
+  tx: Prisma.TransactionClient,
+  abonnementId: string,
+): Promise<{ utilisateur: { id: string; prenom: string; courriel: string; anonymiseLe: Date | null }; donnees: DonneesAbonnement } | null> {
+  const abonnement = await stripe().subscriptions.retrieve(abonnementId);
+  const donnees = donneesAbonnement(abonnement);
+  if (!donnees) {
+    console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
+    return null;
+  }
+
+  // metadata.utilisateurId est placé par #78 (session et abonnement); sinon le client Stripe
+  const selection = { id: true, prenom: true, courriel: true, anonymiseLe: true } as const;
+  const utilisateurId = abonnement.metadata?.utilisateurId;
+  const clientId = typeof abonnement.customer === "string" ? abonnement.customer : abonnement.customer.id;
+  const utilisateur =
+    (utilisateurId && (await tx.utilisateur.findUnique({ where: { id: utilisateurId }, select: selection }))) ||
+    (await tx.utilisateur.findUnique({ where: { stripeCustomerId: clientId }, select: selection }));
+  if (!utilisateur) {
+    console.warn(`Webhook Stripe : aucun utilisateur pour l'abonnement ${abonnementId} (client ${clientId}).`);
+    return null;
+  }
+
+  const existant = await tx.abonnement.findUnique({
+    where: { utilisateurId: utilisateur.id },
+    select: { stripeSubscriptionId: true },
+  });
+  if (decisionEnregistrement(existant, donnees) === "ignorer") {
+    console.warn(
+      `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) ignoré, l'utilisateur ${utilisateur.id} a déjà l'abonnement ${existant?.stripeSubscriptionId}.`,
+    );
+    return null;
+  }
+
+  await tx.abonnement.upsert({
+    where: { utilisateurId: utilisateur.id },
+    create: { utilisateurId: utilisateur.id, ...donnees },
+    // Réabonnement (autre abonnement Stripe) : l'ancienne période de grâce ne s'applique plus
+    update: { ...donnees, ...(existant?.stripeSubscriptionId !== donnees.stripeSubscriptionId && { graceJusquA: null }) },
+  });
+  return { utilisateur, donnees };
+}
 
 // Session de paiement expirée (RM-02, #64) : 30 min sans paiement, ou session expirée par le site
 // (2e « Payer », #60). La commande EN_ATTENTE passe à ANNULEE et ses produits reviennent en stock.

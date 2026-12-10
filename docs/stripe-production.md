@@ -58,6 +58,7 @@ Mêmes réglages qu'en test ([docs/stripe.md, étape 6](stripe.md#6-relances-des
 
 - [ ] **Billing → Revenue recovery → Retries** ([lien direct, mode réel](https://dashboard.stripe.com/revenue_recovery/retries)) : Smart Retries, **8** essais en **1 week**; si toutes les relances échouent : **Cancel the subscription**; **Save**.
 - [ ] **Revenue recovery → Emails** ([lien direct, mode réel](https://dashboard.stripe.com/revenue_recovery/emails)) : désactiver **Send emails when card payments fail**; enregistrer.
+- [ ] **Settings → Customer emails** ([lien direct, mode réel](https://dashboard.stripe.com/settings/emails)) : **Successful payments** et **Refunds** désactivés. Le site envoie tous les reçus, commandes et abonnement ([docs/stripe.md, étape 7](stripe.md#7-reçus--envoyés-par-le-site-seulement-79)) : sinon, le client recevrait deux reçus pour le même paiement.
 
 ## 5. Webhook de production
 

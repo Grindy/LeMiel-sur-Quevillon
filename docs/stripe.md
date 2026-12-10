@@ -142,6 +142,23 @@ Procédure, en **mode test** :
 
 Les libellés exacts du tableau de bord peuvent changer : se fier au sens de chaque réglage. Le scénario complet (carte `4000 0000 0000 0341`, horloge de test pour avancer le temps : échec, grâce de 7 jours, puis annulation) est vérifié par #85.
 
+## 7. Reçus : envoyés par le site seulement (#79)
+
+Décision (#79, Mathieu, 2026-12-10) : **le site envoie tous les reçus**, en français, et Stripe aucun. Un client ne reçoit ainsi jamais deux reçus pour le même paiement.
+
+| Paiement | Reçu envoyé par le site | Gabarit |
+|---|---|---|
+| Commande de produits | `checkout.session.completed` (#72) | `src/lib/courriels/recu.ts` |
+| 1er paiement de l'abonnement | `invoice.paid` (`billing_reason` = `subscription_create`), variante de bienvenue | `src/lib/courriels/recu-abonnement.ts` |
+| Renouvellement mensuel | `invoice.paid` (`subscription_cycle`) | `src/lib/courriels/recu-abonnement.ts` |
+
+Le réglage des reçus de Stripe s'applique à **tous** les paiements du client (commandes comprises). Il doit donc rester **désactivé** dans chaque compte Stripe utilisé, en test comme en mode réel (pas d'API, tableau de bord seulement) :
+
+1. Tableau de bord de Stripe → **Settings** → **Customer emails** ([lien direct](https://dashboard.stripe.com/test/settings/emails)).
+2. Vérifier que **Successful payments** est **désactivé** (et **Refunds** aussi : un remboursement n'envoie pas de reçu de Stripe). Enregistrer si un réglage a changé.
+
+Le site n'envoie pas deux fois le même reçu : un événement rejoué par Stripe n'est pas retraité (table `EvenementWebhook`, RM-14), et Resend refuse un 2e envoi avec la même clé d'idempotence pendant 24 h (`recu-<commande>`, `recu-abonnement-<facture>`).
+
 ## Tester un paiement
 
 Sur la page de paiement de Stripe, utiliser une date d'expiration future, n'importe quel CVC et n'importe quel code postal.
@@ -156,7 +173,7 @@ Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur «
 
 Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'année. Pour les voir, mettre `SEUIL_TAXES_CENTS=0` dans `.env` (et l'enlever après le test), avec un produit taxable dans le panier : TPS et TVQ apparaissent dans le récapitulatif et en lignes séparées chez Stripe.
 
-Abonnement (#78) : se connecter avec un compte qui n'est pas abonné, aller sur `/amis-du-rucher` et cliquer sur « Je m'abonne! ». La page de Stripe affiche 3,00 $ par mois (3,45 $ avec `SEUIL_TAXES_CENTS=0` : TPS 0,15 $ et TVQ 0,30 $). Retour sur `/amis-du-rucher?abonnement=succes` ou `?abonnement=abandon`. Tant que #79 n'est pas fait, l'abonnement n'est pas enregistré dans la BD, mais un 2e clic sur « Je m'abonne! » est refusé (abonnement vérifié chez Stripe).
+Abonnement (#78) : se connecter avec un compte qui n'est pas abonné, aller sur `/amis-du-rucher` et cliquer sur « Je m'abonne! ». La page de Stripe affiche 3,00 $ par mois (3,45 $ avec `SEUIL_TAXES_CENTS=0` : TPS 0,15 $ et TVQ 0,30 $). Retour sur `/amis-du-rucher?abonnement=succes` ou `?abonnement=abandon`. Avec `npm run stripe:ecouter` lancé, les webhooks `checkout.session.completed` et `invoice.paid` (#79) enregistrent l'abonnement `ACTIF` dans la BD (table `Abonnement`, fin de période dans un mois) et le reçu de bienvenue est envoyé (affiché dans la console sans `RESEND_API_KEY`); aucun reçu de Stripe ne doit arriver (section 7). La page affiche ensuite « Gérer mon abonnement ».
 
 ## Déploiement et mode réel
 
