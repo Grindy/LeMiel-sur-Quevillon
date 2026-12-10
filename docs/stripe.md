@@ -187,7 +187,7 @@ Renouvellement refusé (US-13, #83, #85) : `npm run stripe:essai-echec` fait le 
 | `reparer <courriel>` | carte 4242 par défaut et facture en retard payée (ou « Gérer mon abonnement » sur le site) | `ACTIF`, `graceJusquA` vide, reçu de renouvellement |
 | `avancer <courriel> 8` (après `refuser`, sans `reparer`) | horloge après le dernier essai | abonnement annulé par Stripe (section 6) : `ANNULE`, plus Ami du Rûcher |
 | `etat <courriel>` | état chez Stripe et dans la BD | — |
-| `nettoyer <courriel>` | horloge supprimée, avec son client et son abonnement; client retiré du compte | ligne `Abonnement` de l'essai à `ANNULE` (mise à jour par le script, même sans webhook) |
+| `nettoyer <courriel>` | horloge supprimée, avec son client et son abonnement; client retiré du compte | ligne `Abonnement` de l'essai à `ANNULE` (mise à jour par le script, même sans webhook); paiements de l'essai retirés de `PaiementAbonnement` (#111), car ils sont datés à l'heure de l'horloge et fausseraient le seuil de taxes |
 
 `graceJusquA` est calculée avec l'heure réelle, pas celle de l'horloge : après `avancer`, la grâce affichée par le site n'est pas finie. Pour refaire le scénario, lancer `nettoyer`, puis `creer`.
 

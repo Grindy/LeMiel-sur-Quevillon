@@ -6,6 +6,7 @@ import {
   donneesAbonnement,
   DUREE_GRACE_MS,
   graceAFixer,
+  paiementAbonnement,
   recuAbonnement,
   statutDepuisStripe,
   type AbonnementLu,
@@ -207,5 +208,42 @@ describe("avisEchecPaiement (US-13, #83)", () => {
     for (const statut of ["ACTIF", "IMPAYE", "ANNULE", "INCOMPLET"] as const) {
       expect(avisEchecPaiement({ billing_reason: "subscription_cycle", attempt_count: 1 }, statut)).toBe(false);
     }
+  });
+});
+
+describe("paiementAbonnement (RM-17, #111)", () => {
+  const PAYEE_LE = 1_799_539_200; // 10 janvier 2027, 00 h UTC
+  const facture = (modif: Partial<Parameters<typeof paiementAbonnement>[0]> = {}) => ({
+    id: "in_1",
+    parent: { subscription_details: { subscription: "sub_1" } },
+    subtotal: 300,
+    total_excluding_tax: 300,
+    status_transitions: { paid_at: PAYEE_LE },
+    ...modif,
+  });
+
+  it("montant avant taxes, date du paiement chez Stripe", () => {
+    expect(paiementAbonnement(facture(), PAYEE_LE + 60)).toEqual({
+      stripeInvoiceId: "in_1",
+      stripeSubscriptionId: "sub_1",
+      montantEnCents: 300,
+      payeLe: new Date(PAYEE_LE * 1000),
+    });
+  });
+
+  it("rabais déduit (total_excluding_tax), sinon le sous-total", () => {
+    expect(paiementAbonnement(facture({ total_excluding_tax: 150 }), PAYEE_LE)?.montantEnCents).toBe(150);
+    expect(paiementAbonnement(facture({ total_excluding_tax: null, subtotal: 300 }), PAYEE_LE)?.montantEnCents).toBe(300);
+  });
+
+  it("date de l'événement si paid_at est absent", () => {
+    expect(paiementAbonnement(facture({ status_transitions: { paid_at: null } }), PAYEE_LE + 60)?.payeLe).toEqual(
+      new Date((PAYEE_LE + 60) * 1000),
+    );
+  });
+
+  it("rien pour une facture à 0 $ ou qui ne vient pas d'un abonnement", () => {
+    expect(paiementAbonnement(facture({ total_excluding_tax: 0 }), PAYEE_LE)).toBeNull();
+    expect(paiementAbonnement(facture({ parent: null }), PAYEE_LE)).toBeNull();
   });
 });

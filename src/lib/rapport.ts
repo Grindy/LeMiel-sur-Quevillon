@@ -97,3 +97,18 @@ export function construireRapport(vendues: LigneVendue[]): Rapport {
   }
   return { lignes, totaux };
 }
+
+// ─── Abonnements et seuil de taxes (RM-17, #111) ─────────────────────────────
+
+// Paiements d'abonnement « Amis du Rûcher » de l'année (table PaiementAbonnement), avant taxes
+export type AbonnementsAnnee = { nombrePaiements: number; montantEnCents: number };
+
+// Ventes de l'année comparées au seuil de taxes. Les taxes s'appliquent à la commande qui fait
+// dépasser le seuil et à toutes les suivantes (doitPercevoirTaxes) : une fois le seuil dépassé, il
+// ne reste rien (resteEnCents = 0).
+export type EtatSeuil = { ventesEnCents: number; seuilEnCents: number; depasse: boolean; resteEnCents: number };
+
+export function etatSeuil(ventesEnCents: number, seuilEnCents: number): EtatSeuil {
+  const depasse = ventesEnCents > seuilEnCents;
+  return { ventesEnCents, seuilEnCents, depasse, resteEnCents: depasse ? 0 : seuilEnCents - ventesEnCents };
+}

@@ -104,7 +104,7 @@ function verifierEntierPositif(valeur: number, nom: string) {
 
 // ─── Seuil de 30 000 $ (RM-17, US-17) ────────────────────────────────────────
 // Simplification retenue pour le projet : ventes de l'année civile (1er janvier au 31 décembre),
-// sans les paiements d'abonnement pour l'instant (#111). La vraie règle fiscale (trimestres civils,
+// commandes payées et paiements d'abonnement (#111) compris. La vraie règle fiscale (trimestres civils,
 // inscription aux fichiers de la TPS/TVQ) dépasse la portée du cours.
 
 export const SEUIL_TAXES_PAR_DEFAUT_EN_CENTS = 3_000_000; // 30 000 $

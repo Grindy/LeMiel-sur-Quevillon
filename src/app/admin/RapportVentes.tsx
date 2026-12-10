@@ -1,12 +1,32 @@
 import { formaterPrix } from "@/lib/format";
-import type { Rapport } from "@/lib/rapport";
+import type { AbonnementsAnnee, EtatSeuil, Rapport } from "@/lib/rapport";
 
-// Tableau du rapport annuel des ventes (US-16, #87) : une ligne par produit (et par prix unitaire),
-// puis la ligne des totaux. La colonne Rabais n'apparaît que si un code promo a été utilisé (US-19).
-export default function RapportVentes({ annee, rapport }: { annee: number; rapport: Rapport }) {
+type RapportVentesProps = {
+  annee: number;
+  enCours: boolean; // année en cours : le seuil s'applique encore aux prochaines ventes
+  rapport: Rapport;
+  abonnements: AbonnementsAnnee;
+  seuil: EtatSeuil;
+};
+
+// Rapport annuel des ventes de /admin : produits vendus (US-16, #87), paiements d'abonnement et
+// ventes comptées pour le seuil de taxes (RM-17, #111).
+export default function RapportVentes({ annee, enCours, rapport, abonnements, seuil }: RapportVentesProps) {
+  return (
+    <>
+      <TableauProduits annee={annee} rapport={rapport} />
+      <TableauAbonnements annee={annee} abonnements={abonnements} />
+      <EncadreSeuil annee={annee} enCours={enCours} seuil={seuil} />
+    </>
+  );
+}
+
+// Tableau des produits : une ligne par produit (et par prix unitaire), puis la ligne des totaux. La
+// colonne Rabais n'apparaît que si un code promo a été utilisé (US-19).
+function TableauProduits({ annee, rapport }: { annee: number; rapport: Rapport }) {
   const { lignes, totaux } = rapport;
   if (lignes.length === 0) {
-    return <p>Aucune vente payée en {annee}.</p>;
+    return <p>Aucune commande payée en {annee}.</p>;
   }
   const avecRabais = totaux.rabaisEnCents > 0;
 
@@ -54,6 +74,59 @@ export default function RapportVentes({ annee, rapport }: { annee: number; rappo
           </tr>
         </tfoot>
       </table>
+    </div>
+  );
+}
+
+// Paiements d'abonnement « Amis du Rûcher » de l'année (table PaiementAbonnement), avant taxes
+function TableauAbonnements({ annee, abonnements }: { annee: number; abonnements: AbonnementsAnnee }) {
+  if (abonnements.nombrePaiements === 0) {
+    return <p>Aucun paiement d&apos;abonnement « Amis du Rûcher » en {annee}.</p>;
+  }
+  return (
+    <div className="tableau-defilant">
+      <table className="tableau tableau-rapport">
+        <caption>Abonnements « Amis du Rûcher » payés en {annee}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Abonnement</th>
+            <th scope="col" className="nombre">Paiements</th>
+            <th scope="col" className="nombre">Montant avant taxes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Amis du Rûcher (mensuel)</td>
+            <td className="nombre">{abonnements.nombrePaiements}</td>
+            <td className="nombre">{formaterPrix(abonnements.montantEnCents)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Ventes comptées pour le seuil de taxes (RM-17) : commandes payées (après rabais) et abonnements,
+// avant taxes, comme ventesBrutesAnnee. Pour l'année en cours, dit si les taxes sont perçues.
+function EncadreSeuil({ annee, enCours, seuil }: { annee: number; enCours: boolean; seuil: EtatSeuil }) {
+  let etat: string;
+  if (enCours) {
+    etat = seuil.depasse
+      ? "Seuil dépassé : la TPS et la TVQ sont perçues sur les produits taxables et les nouveaux abonnements."
+      : `Taxes non perçues : il reste ${formaterPrix(seuil.resteEnCents)} avant le seuil. La commande qui le dépassera sera taxée.`;
+  } else {
+    etat = seuil.depasse ? `Seuil dépassé en ${annee}.` : `Seuil non atteint en ${annee}.`;
+  }
+  return (
+    <div className="encadre-seuil">
+      <h3>Seuil de taxes</h3>
+      <p>
+        Ventes de {annee} comptées pour le seuil (commandes payées après rabais et abonnements, avant taxes) :{" "}
+        <strong>{formaterPrix(seuil.ventesEnCents)}</strong> sur {formaterPrix(seuil.seuilEnCents)}.
+      </p>
+      <p>
+        <strong>{etat}</strong>
+      </p>
     </div>
   );
 }

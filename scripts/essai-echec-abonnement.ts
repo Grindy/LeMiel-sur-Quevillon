@@ -209,8 +209,15 @@ async function nettoyer(utilisateur: Contexte["utilisateur"]) {
     where: { utilisateurId: utilisateur.id, stripeSubscriptionId: { in: data.map((a) => a.id) } },
     data: { statut: "ANNULE", annuleFinPeriode: false, graceJusquA: null },
   });
+  // Paiements de l'essai retirés des ventes du seuil de taxes (RM-17, #111) : ils sont datés à l'heure
+  // de l'horloge (souvent l'année suivante) et fausseraient le seuil de la BD de développement. Seuls
+  // les paiements des abonnements de l'essai sont supprimés.
+  const paiements = await prisma.paiementAbonnement.deleteMany({
+    where: { stripeSubscriptionId: { in: data.map((a) => a.id) } },
+  });
   console.log(`Horloge ${client.test_clock} supprimée, avec son client et son abonnement.`);
   console.log(count > 0 ? "Ligne Abonnement de l'essai passée à ANNULE." : "Aucune ligne Abonnement de l'essai dans la BD.");
+  console.log(`Paiements d'abonnement de l'essai retirés des ventes : ${paiements.count}.`);
 }
 
 async function main() {
