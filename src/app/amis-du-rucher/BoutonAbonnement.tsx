@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { sAbonner, type ResultatAbonnement } from "@/lib/actions/abonnement";
+import { MESSAGE_PAIEMENT_A_REGLER } from "@/lib/portail";
 import BoiteMessages from "../components/BoiteMessages";
+import BoutonPortail from "../components/BoutonPortail";
 
 // Bouton de la maquette 11.1 selon l'état du compte :
 // - invité : « Je m'abonne! » mène à la connexion, puis revient ici;
 // - client : « Je m'abonne! » crée la session Stripe en mode abonnement (#78) et y envoie le navigateur;
-// - Ami du Rûcher : « Gérer mon abonnement » (portail Stripe, branché par #81).
-export default function BoutonAbonnement({ connecte, estAbonne }: { connecte: boolean; estAbonne: boolean }) {
+// - Ami du Rûcher : « Gérer mon abonnement » ouvre le portail client de Stripe (#81);
+// - abonnement en retard après la grâce ou impayé (abonnementAGerer sans estAbonne) : même bouton,
+//   avec un avis, pour changer sa carte (revue #159; « Je m'abonne! » lui serait refusé).
+type BoutonAbonnementProps = { connecte: boolean; estAbonne: boolean; abonnementAGerer: boolean };
+
+export default function BoutonAbonnement({ connecte, estAbonne, abonnementAGerer }: BoutonAbonnementProps) {
   const [resultat, setResultat] = useState<ResultatAbonnement | null>(null);
   const [enCours, demarrer] = useTransition();
 
@@ -32,14 +38,14 @@ export default function BoutonAbonnement({ connecte, estAbonne }: { connecte: bo
     );
   }
 
-  if (estAbonne) {
-    // Portail client de Stripe : #81
+  if (estAbonne || abonnementAGerer) {
     return (
-      <div className="rangee-boutons rangee-centree">
-        <button type="button" className="btn-action">
-          Gérer mon abonnement
-        </button>
-      </div>
+      <>
+        {!estAbonne && <p className="boite-messages">{MESSAGE_PAIEMENT_A_REGLER}</p>}
+        <div className="rangee-boutons rangee-centree">
+          <BoutonPortail pageRetour="/amis-du-rucher" />
+        </div>
+      </>
     );
   }
 

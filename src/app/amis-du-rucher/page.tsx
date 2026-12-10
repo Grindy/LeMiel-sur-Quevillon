@@ -60,7 +60,11 @@ export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) 
           </div>
         </section>
 
-        <BoutonAbonnement connecte={session !== null} estAbonne={session?.estAbonne ?? false} />
+        <BoutonAbonnement
+          connecte={session !== null}
+          estAbonne={session?.estAbonne ?? false}
+          abonnementAGerer={session?.abonnementAGerer ?? false}
+        />
       </div>
 
       {abonnement && <PopupAbonnement abonnement={abonnement} paye={paye} prenom={session?.utilisateur.prenom} />}
