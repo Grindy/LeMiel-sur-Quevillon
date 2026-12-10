@@ -80,13 +80,14 @@ Vercel → projet → **Settings → Environment Variables**. Chaque variable a 
 | `STRIPE_PORTAIL_CONFIG` | portail réel (étape 3) | portail de test |
 | `STRIPE_WEBHOOK_SECRET` | secret de l'endpoint réel (étape 5) | secret d'un endpoint de test, si les prévisualisations reçoivent des webhooks |
 | `SEUIL_TAXES_CENTS` | **ne pas définir** (30 000 $ par défaut, RM-17) | facultatif |
-| `RESEND_API_KEY` | clé d'API Resend (**obligatoire** : sans elle, aucun reçu ni copie au livreur ne part) | facultatif (sans clé, les courriels sont affichés dans les logs) |
+| `RESEND_API_KEY` | clé d'API Resend (**obligatoire** : sans elle, aucun reçu ni copie au livreur ne part) | clé d'API Resend (de test) **recommandée** : Vercel exécute aussi les prévisualisations avec `NODE_ENV=production`, donc sans clé les courriels échouent (« RESEND_API_KEY est manquante ») et ne sont **pas** affichés dans les logs. Seul `npm run dev` les affiche dans la console. |
 | `COURRIEL_LIVRAISON` | adresse réelle du bénévole livreur (**obligatoire**, #73) | adresse de test de l'équipe |
+| `COURRIEL_EXPEDITEUR` | « LeMiel-sur-Quévillon <adresse> », adresse sur le **domaine vérifié** dans Resend (**obligatoire** : par défaut `onboarding@resend.dev`, qui n'envoie qu'au propriétaire du compte Resend) | facultatif |
 
-Les courriels partent **après** le traitement du paiement : si `RESEND_API_KEY` ou `COURRIEL_LIVRAISON` manque, le paiement réussit quand même, l'erreur n'est que journalisée et **le courriel n'est jamais renvoyé**. Sans copie, le bénévole ne sait pas qu'il doit livrer : d'où la vérification de l'étape 9.
+Les courriels partent **après** le traitement du paiement : si `RESEND_API_KEY`, `COURRIEL_LIVRAISON` ou `COURRIEL_EXPEDITEUR` manque, le paiement réussit quand même, l'erreur n'est que journalisée et **le courriel n'est jamais renvoyé**. Sans copie, le bénévole ne sait pas qu'il doit livrer : d'où la vérification de l'étape 9.
 
 - [ ] Ajouter ou modifier chaque variable avec la **bonne portée**. Cocher *Sensitive* pour `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `RESEND_API_KEY`.
-- [ ] Vérifier que `RESEND_API_KEY` et `COURRIEL_LIVRAISON` sont bien définies en **Production**.
+- [ ] Vérifier que `RESEND_API_KEY`, `COURRIEL_LIVRAISON` et `COURRIEL_EXPEDITEUR` sont bien définies en **Production**.
 - [ ] **Redéployer** la production (Deployments → … → Redeploy) : une variable modifiée ne s'applique qu'aux nouveaux déploiements.
 
 Le compte Vercel du projet est celui de Mathieu : ces étapes se font avec lui ou par lui.
@@ -114,5 +115,5 @@ Le compte Vercel du projet est celui de Mathieu : ces étapes se font avec lui o
 ## Hors de ce guide (à prévoir aussi pour la production)
 
 - **Clerk** : instance de production (clés `pk_live_…`/`sk_live_…`, domaine, webhook `user.created`/`user.updated` et `CLERK_WEBHOOK_SIGNING_SECRET`).
-- **Resend** : domaine vérifié pour envoyer des courriels à n'importe quelle adresse (sans domaine, seul le propriétaire du compte Resend reçoit les courriels : les reçus des clients échouent) et `COURRIEL_EXPEDITEUR` sur ce domaine. `RESEND_API_KEY` et `COURRIEL_LIVRAISON` sont à l'étape 6.
+- **Resend** : domaine vérifié pour envoyer des courriels à n'importe quelle adresse (sans domaine vérifié, ou avec l'expéditeur par défaut `onboarding@resend.dev`, seul le propriétaire du compte Resend reçoit les courriels : les reçus des clients **et** la copie au bénévole livreur échouent, sauf si le bénévole est lui-même propriétaire du compte). `RESEND_API_KEY`, `COURRIEL_LIVRAISON` et `COURRIEL_EXPEDITEUR` sont à l'étape 6.
 - **Base de données** : `DATABASE_URL` de la base de production (distincte de la base de développement), migrations appliquées (`npx prisma migrate deploy`).
