@@ -74,11 +74,15 @@ export function expirationSessionCheckout(maintenant: Date = new Date()): number
 }
 
 // Adresses de retour sur notre site. {CHECKOUT_SESSION_ID} est remplacé par Stripe : la page de
-// confirmation pourra retrouver la commande payée (#65).
-export function adressesRetourCheckout(origine: string): { success_url: string; cancel_url: string } {
+// confirmation retrouve la commande payée (#65). Au retour sans paiement, le numéro de la commande
+// permet d'afficher l'heure de fin de réservation et, si la carte a été refusée, le motif (#68).
+export function adressesRetourCheckout(
+  origine: string,
+  numeroCommande: number,
+): { success_url: string; cancel_url: string } {
   const base = origine.replace(/\/+$/, "");
   return {
     success_url: `${base}/panier?paiement=succes&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${base}/panier?paiement=abandon`,
+    cancel_url: `${base}/panier?paiement=abandon&commande=${numeroCommande}`,
   };
 }

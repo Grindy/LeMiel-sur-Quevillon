@@ -48,6 +48,9 @@ export type OptionsRecu = {
   // (obligatoires sur un reçu seulement si l'organisme perçoit les taxes, RM-17).
   numeroTps?: string;
   numeroTvq?: string;
+  // Copie au bénévole livreur (US-07, #73) : sujet et introduction pour la livraison; si la commande
+  // n'a pas de téléphone, le courriel du client est ajouté à l'adresse pour pouvoir le joindre.
+  pourLivreur?: boolean;
 };
 
 export type CourrielRecu = { sujet: string; html: string; texte: string };
@@ -77,7 +80,14 @@ const prix = (cents: number) => formaterPrix(cents).replace(/\s/g, " ");
 
 export function genererRecu(commande: CommandeRecu, client: ClientRecu, options: OptionsRecu = {}): CourrielRecu {
   const datePaiement = formateurDate.format(commande.payeeLe ?? commande.creeLe);
-  const sujet = `Votre reçu — Commande n° ${commande.numero} — ${ORGANISME.nom}`;
+  const livreur = options.pourLivreur === true;
+  const sujet = livreur
+    ? `Commande n° ${commande.numero} à livrer — ${commande.livraisonNom}`
+    : `Votre reçu — Commande n° ${commande.numero} — ${ORGANISME.nom}`;
+  const salutation = livreur ? "Bonjour," : `Bonjour ${client.prenom},`;
+  const introduction = livreur
+    ? "Une nouvelle commande payée est à livrer. Voici le détail."
+    : "Merci pour votre commande! Voici votre reçu.";
 
   const lignes = commande.lignes.map((l) => ({
     nom: l.nomProduit,
@@ -108,6 +118,7 @@ export function genererRecu(commande: CommandeRecu, client: ClientRecu, options:
     commande.livraisonLigne2,
     `${commande.livraisonVille} (Québec) ${commande.livraisonCodePostal}`,
     commande.livraisonTelephone ? `Tél. : ${commande.livraisonTelephone}` : null,
+    livreur && !commande.livraisonTelephone ? `Courriel du client : ${client.courriel}` : null,
   ].filter((ligne): ligne is string => Boolean(ligne));
 
   const numerosTaxes = [
@@ -115,16 +126,19 @@ export function genererRecu(commande: CommandeRecu, client: ClientRecu, options:
     options.numeroTvq ? `No TVQ : ${options.numeroTvq}` : null,
   ].filter((ligne): ligne is string => ligne !== null);
 
-  const livraison = "Votre commande sera livrée par un de nos bénévoles dans les deux jours ouvrables.";
+  const livraison = livreur
+    ? "À livrer dans les deux jours ouvrables suivant le paiement."
+    : "Votre commande sera livrée par un de nos bénévoles dans les deux jours ouvrables.";
   const conserver = "Conservez ce reçu pour vos dossiers.";
+  const piedDePage = livreur ? `Copie du reçu envoyé au client (${client.courriel})` : `Reçu envoyé à ${client.courriel}`;
 
   // ─── Version texte ───
   const texte = [
-    `${ORGANISME.nom} — Reçu`,
+    `${ORGANISME.nom} — ${livreur ? "Commande à livrer" : "Reçu"}`,
     "",
-    `Bonjour ${client.prenom},`,
+    salutation,
     "",
-    `Merci pour votre commande! Voici votre reçu.`,
+    introduction,
     "",
     `Commande n° ${commande.numero}`,
     `Payée le ${datePaiement} par carte de crédit (Stripe)`,
@@ -140,11 +154,12 @@ export function genererRecu(commande: CommandeRecu, client: ClientRecu, options:
     ...adresse,
     livraison,
     "",
-    `Une question? Écrivez-nous à ${ORGANISME.courriel} en indiquant le numéro de commande.`,
-    conserver,
+    ...(livreur
+      ? []
+      : [`Une question? Écrivez-nous à ${ORGANISME.courriel} en indiquant le numéro de commande.`, conserver]),
     "",
     `${ORGANISME.nom} · ${ORGANISME.ville}`,
-    `Reçu envoyé à ${client.courriel}`,
+    piedDePage,
   ].join("\n");
 
   // ─── Version HTML ───
@@ -183,11 +198,11 @@ export function genererRecu(commande: CommandeRecu, client: ClientRecu, options:
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:8px;overflow:hidden;">
       <tr><td style="background:${COULEURS.ambre};padding:20px 24px;border-bottom:3px solid ${COULEURS.encre};">
         <h1 style="margin:0;font-size:22px;">${e(ORGANISME.nom)}</h1>
-        <p style="margin:4px 0 0;font-size:14px;">Reçu de commande</p>
+        <p style="margin:4px 0 0;font-size:14px;">${livreur ? "Commande à livrer" : "Reçu de commande"}</p>
       </td></tr>
       <tr><td style="padding:24px;font-size:15px;line-height:1.5;">
-        <p style="margin:0 0 12px;">Bonjour ${e(client.prenom)},</p>
-        <p style="margin:0 0 20px;">Merci pour votre commande! Voici votre reçu.</p>
+        <p style="margin:0 0 12px;">${e(salutation)}</p>
+        <p style="margin:0 0 20px;">${e(introduction)}</p>
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COULEURS.gris};border-radius:6px;margin-bottom:20px;">
           <tr><td style="padding:12px 16px;">
@@ -219,13 +234,17 @@ export function genererRecu(commande: CommandeRecu, client: ClientRecu, options:
         <h2 style="margin:0 0 8px;font-size:17px;color:${COULEURS.bruleTexte};">Livraison</h2>
         <p style="margin:0 0 8px;">${adresse.map(e).join("<br>")}</p>
         <p style="margin:0 0 20px;">${e(livraison)}</p>
-
+${
+  livreur
+    ? ""
+    : `
         <p style="margin:0 0 4px;">Une question? Écrivez-nous à <a href="mailto:${e(ORGANISME.courriel)}" style="color:${COULEURS.bruleTexte};">${e(ORGANISME.courriel)}</a> en indiquant le numéro de commande.</p>
-        <p style="margin:0;">${e(conserver)}</p>
+        <p style="margin:0;">${e(conserver)}</p>`
+}
       </td></tr>
       <tr><td style="background:${COULEURS.miel};padding:12px 24px;font-size:12px;text-align:center;">
         ${e(ORGANISME.nom)} · ${e(ORGANISME.ville)}<br>
-        Reçu envoyé à ${e(client.courriel)}
+        ${e(piedDePage)}
       </td></tr>
     </table>
   </td></tr>

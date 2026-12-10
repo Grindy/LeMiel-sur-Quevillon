@@ -33,3 +33,19 @@ export async function obtenirCommande(utilisateurId: string, numero: number) {
     },
   });
 }
+
+// Commande d'une session Stripe Checkout, pour la confirmation au retour de Stripe (US-02, #65).
+// Filtrée sur l'utilisateur connecté (RM-08) : le session_id de l'adresse ne suffit pas pour voir la
+// commande d'un autre client. Le statut peut encore être EN_ATTENTE si le webhook (#63) n'est pas
+// encore arrivé : c'est lui seul qui marque la commande payée (RM-15).
+export async function obtenirCommandeDeSession(utilisateurId: string, sessionId: string) {
+  return prisma.commande.findFirst({
+    where: { stripeCheckoutSessionId: sessionId, utilisateurId },
+    select: {
+      numero: true,
+      statut: true,
+      totalEnCents: true,
+      lignes: { select: { nomProduit: true, formatProduit: true, quantite: true }, orderBy: { nomProduit: "asc" } },
+    },
+  });
+}
