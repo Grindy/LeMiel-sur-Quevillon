@@ -42,16 +42,19 @@ export function estAdresseLivrable(adresse: Pick<AdresseLivraison, "ville" | "co
 // - seuil de 30 000 $ (RM-17) : même calcul que le récapitulatif du panier (calculerTotauxAvecSeuil),
 //   donc le montant payé est celui qui était affiché;
 // - adresse : copiée dans la commande (livraisonNom = destinataire de l'adresse, RM-07);
-// - expireLe : fin de la réservation de 30 minutes (RM-02).
-// Le code promo (pourcentageRabais) sera ajouté par #101.
+// - expireLe : fin de la réservation de 30 minutes (RM-02);
+// - code promo (US-19, #101) : déjà revalidé par creerCommande; son pourcentage s'applique à chaque
+//   ligne avant les taxes, et le seuil de RM-17 se compare au montant après rabais.
 export function construireCommande(params: {
   utilisateurId: string;
   lignes: LigneACommander[];
   adresse: AdresseLivraison;
   ventesAnneeEnCents: number;
+  codePromo?: { id: string; pourcentage: number } | null;
   maintenant?: Date;
 }): Prisma.CommandeUncheckedCreateInput {
-  const { utilisateurId, lignes, adresse, ventesAnneeEnCents, maintenant = new Date() } = params;
+  const { utilisateurId, lignes, adresse, ventesAnneeEnCents, codePromo, maintenant = new Date() } = params;
+  const pourcentageRabais = codePromo?.pourcentage ?? 0;
   if (lignes.length === 0) throw new RangeError("Une commande doit contenir au moins une ligne.");
 
   const aCalculer = lignes.map(({ produit, quantite }) => ({
@@ -59,16 +62,17 @@ export function construireCommande(params: {
     quantite,
     statutTaxe: produit.statutTaxe,
   }));
-  const { totaux: avantSeuil } = calculerTotaux(aCalculer, { percevoirTaxes: false });
+  const { totaux: avantSeuil } = calculerTotaux(aCalculer, { pourcentageRabais, percevoirTaxes: false });
   const percevoirTaxes = doitPercevoirTaxes({
     ventesAnneeEnCents,
     commandeEnCents: avantSeuil.sousTotalEnCents - avantSeuil.rabaisEnCents,
   });
-  const { lignes: calculees, totaux } = calculerTotaux(aCalculer, { percevoirTaxes });
+  const { lignes: calculees, totaux } = calculerTotaux(aCalculer, { pourcentageRabais, percevoirTaxes });
 
   return {
     utilisateurId,
     adresseId: adresse.id,
+    codePromoId: codePromo?.id ?? null,
     statut: "EN_ATTENTE",
     livraisonNom: `${adresse.prenom} ${adresse.nom}`,
     livraisonTelephone: adresse.telephone,

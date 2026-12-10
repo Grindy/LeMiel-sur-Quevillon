@@ -3,8 +3,10 @@
 // Actions de l'espace administrateur. Chacune vérifie le rôle ADMINISTRATEUR côté serveur (RM-08) :
 // une server action peut être appelée sans passer par la page /admin.
 
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { statutApresEnregistrement } from "@/lib/catalogue";
+import { validerCodePromo } from "@/lib/code-promo";
 import { prisma } from "@/lib/prisma";
 import { validerImage, validerProduit, type ProduitValide } from "@/lib/produit";
 import { messageRenvoi } from "@/lib/reprise-courriels";
@@ -150,4 +152,48 @@ export async function renvoyerCourrielsCommande(_etat: EtatAction, formData: For
 
   revalidatePath("/admin");
   return messageRenvoi(commande.numero, resultat);
+}
+
+// « Créer un code promo » (US-19, #99) : pourcentage, expiration (fin de la journée, heure du Québec),
+// utilisations maximales (vide = illimité) et réservé aux Amis du Rûcher (RM-06, RM-10).
+export async function creerCodePromo(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  await exigerAdministrateur();
+  const validation = validerCodePromo({
+    code: formData.get("code"),
+    pourcentage: formData.get("pourcentage"),
+    expireLe: formData.get("expireLe"),
+    utilisationsMax: formData.get("utilisationsMax"),
+    reserveAmis: formData.get("reserveAmis"),
+  });
+  if (!validation.ok) return { ok: false, message: Object.values(validation.erreurs).join(" ") };
+
+  const { code } = validation.donnees;
+  try {
+    await prisma.codePromo.create({ data: validation.donnees });
+  } catch (erreur) {
+    // Code déjà utilisé (clé unique)
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
+      return { ok: false, message: `Le code « ${code} » existe déjà.` };
+    }
+    console.error("Création du code promo impossible :", erreur);
+    return { ok: false, message: "Le code promo n'a pas pu être créé. Veuillez réessayer." };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: `Code « ${code} » créé.` };
+}
+
+// « Désactiver » ou « Réactiver » un code (#99). Un code n'est jamais supprimé : les commandes qui
+// l'ont utilisé le gardent (Commande.codePromoId). Désactivé, il est refusé comme un code inexistant,
+// y compris dans un panier où il était déjà appliqué (revalidé à « Payer ma commande »).
+export async function basculerCodePromo(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  await exigerAdministrateur();
+  const id = formData.get("codePromoId");
+  const actif = formData.get("actif") === "true";
+  if (typeof id !== "string" || id === "") return { ok: false, message: "Code promo introuvable." };
+
+  const { count } = await prisma.codePromo.updateMany({ where: { id }, data: { actif } });
+  if (count === 0) return { ok: false, message: "Code promo introuvable." };
+  revalidatePath("/admin");
+  revalidatePath("/panier");
+  return { ok: true, message: actif ? "Le code est réactivé." : "Le code est désactivé." };
 }

@@ -105,6 +105,50 @@ describe("construireCommande", () => {
   });
 });
 
+describe("construireCommande avec un code promo (US-19, #101)", () => {
+  const miel20: ProduitCommande = { ...miel, prixEnCents: 2000 };
+  const codePromo = { id: "code1", pourcentage: 10 };
+
+  function avecCode(lignes: { produit: ProduitCommande; quantite: number }[], ventesAnneeEnCents = AU_DELA_DU_SEUIL) {
+    return construireCommande({ utilisateurId: "u1", lignes, adresse, ventesAnneeEnCents, codePromo, maintenant });
+  }
+
+  it("10 % sur 20,00 $ taxable : rabais 2,00 $, total 20,70 $, code copié dans la commande", () => {
+    const commande = avecCode([{ produit: miel20, quantite: 1 }]);
+    expect(commande).toMatchObject({
+      codePromoId: "code1",
+      sousTotalEnCents: 2000,
+      rabaisEnCents: 200,
+      tpsEnCents: 90,
+      tvqEnCents: 180,
+      totalEnCents: 2070,
+    });
+  });
+
+  it("10 % sur 20,00 $ non taxable : total 18,00 $", () => {
+    expect(avecCode([{ produit: cire, quantite: 1 }])).toMatchObject({ rabaisEnCents: 200, totalEnCents: 1800 });
+  });
+
+  it("rabais enregistré sur chaque ligne", () => {
+    const commande = avecCode([
+      { produit: miel20, quantite: 1 },
+      { produit: cire, quantite: 2 },
+    ]);
+    const lignes = commande.lignes?.create as { rabaisEnCents: number }[];
+    expect(lignes.map((l) => l.rabaisEnCents)).toEqual([200, 400]);
+  });
+
+  it("seuil de RM-17 comparé au montant APRÈS rabais", () => {
+    // 29 982 $ de ventes + 20,00 $ = 30 002 $ > seuil sans rabais, mais 30 000 $ après rabais : pas de taxes
+    const commande = avecCode([{ produit: miel20, quantite: 1 }], SEUIL - 1800);
+    expect(commande).toMatchObject({ tpsEnCents: 0, tvqEnCents: 0, totalEnCents: 1800 });
+  });
+
+  it("sans code : codePromoId vide et aucun rabais", () => {
+    expect(construire([{ produit: miel20, quantite: 1 }])).toMatchObject({ codePromoId: null, rabaisEnCents: 0 });
+  });
+});
+
 describe("estAdresseLivrable (RM-03)", () => {
   it("accepte Lebel-sur-Quévillon, J0Y 1X0, peu importe la casse et les espaces", () => {
     expect(estAdresseLivrable(adresse)).toBe(true);

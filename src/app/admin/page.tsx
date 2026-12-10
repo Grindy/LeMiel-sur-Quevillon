@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Banniere from "../components/Banniere";
 import BoiteMessages from "../components/BoiteMessages";
+import CodesPromo from "./CodesPromo";
 import CourrielsNonEnvoyes from "./CourrielsNonEnvoyes";
 import RapportVentes from "./RapportVentes";
 import TableauDeBord from "./TableauDeBord";
 import { validerAnneeRapport } from "@/lib/rapport";
 import { exigerAdministrateur } from "@/lib/session";
+import { listerCodesPromo } from "@/lib/services/codes-promo";
 import { listerCourrielsNonEnvoyes } from "@/lib/services/courriels-commande";
 import { listerProduitsAdmin } from "@/lib/services/produits";
 import { rapportVentesAnnee } from "@/lib/services/ventes";
@@ -29,15 +31,17 @@ export default async function Admin({ searchParams }: AdminProps) {
 
   // L'année est dans l'adresse (/admin?annee=2026) : le rapport se partage et survit au
   // rechargement. Sans année choisie, on affiche l'année en cours (heure du Québec).
-  const anneeCourante = anneeCivile(new Date());
+  const maintenant = new Date();
+  const anneeCourante = anneeCivile(maintenant);
   const { annee: parametre } = await searchParams;
   const saisie = typeof parametre === "string" ? parametre : undefined;
   const validation = validerAnneeRapport(saisie ?? String(anneeCourante), anneeCourante);
 
-  const [produits, rapport, courrielsNonEnvoyes] = await Promise.all([
+  const [produits, rapport, courrielsNonEnvoyes, codesPromo] = await Promise.all([
     listerProduitsAdmin(),
     validation.ok ? rapportVentesAnnee(validation.annee) : null,
     listerCourrielsNonEnvoyes(),
+    listerCodesPromo(),
   ]);
 
   return (
@@ -48,6 +52,8 @@ export default async function Admin({ searchParams }: AdminProps) {
         {/* En premier : une commande sans copie au livreur ne sera pas livrée (#154) */}
         <CourrielsNonEnvoyes commandes={courrielsNonEnvoyes} />
         <TableauDeBord produits={produits} />
+
+        <CodesPromo codes={codesPromo} maintenant={maintenant} />
 
         <section className="accueil-section" id="rapport">
           <h2 className="accueil-titre">Rapport des ventes</h2>

@@ -5,6 +5,8 @@ import {
   expirationSessionCheckout,
   lignesCheckout,
   type LigneCheckout,
+  MONTANT_MINIMUM_CHECKOUT_CENTS,
+  sousMontantMinimum,
 } from "./checkout";
 import { calculerTotaux, type LigneACalculer } from "./taxes";
 
@@ -99,5 +101,20 @@ describe("adressesRetourCheckout", () => {
       success_url: "http://localhost:3000/panier?paiement=succes&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "http://localhost:3000/panier?paiement=abandon&commande=12",
     });
+  });
+});
+
+describe("montant minimal de Stripe (revue #164)", () => {
+  it("refuse un total de 0 $ (code promo de 100 %)", () => {
+    expect(sousMontantMinimum(0)).toBe(true);
+  });
+
+  it("refuse un total sous 0,50 $", () => {
+    expect(sousMontantMinimum(MONTANT_MINIMUM_CHECKOUT_CENTS - 1)).toBe(true);
+  });
+
+  it("accepte un total de 0,50 $ ou plus", () => {
+    expect(sousMontantMinimum(MONTANT_MINIMUM_CHECKOUT_CENTS)).toBe(false);
+    expect(sousMontantMinimum(1299)).toBe(false);
   });
 });

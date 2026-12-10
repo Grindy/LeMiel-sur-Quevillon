@@ -16,6 +16,7 @@ import {
   type DonneesAbonnement,
 } from "@/lib/abonnement-stripe";
 import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } from "@/lib/idempotence-webhook";
+import { utilisationsDepassees } from "@/lib/code-promo";
 import { envoyerCourriel } from "@/lib/courriel";
 import { genererRecuAbonnement } from "@/lib/courriels/recu-abonnement";
 import { analyserSessionTerminee } from "@/lib/paiement";
@@ -257,7 +258,7 @@ async function traiterPaiementCommande(
   const { commandeId, sessionId, paymentIntentId } = analyse;
   const commande = await tx.commande.findUnique({
     where: { id: commandeId },
-    select: { id: true, numero: true, statut: true, utilisateurId: true },
+    select: { id: true, numero: true, statut: true, utilisateurId: true, codePromoId: true },
   });
   if (!commande) {
     console.warn(`Webhook Stripe : commande ${commandeId} de la session ${sessionId} introuvable.`);
@@ -304,6 +305,22 @@ async function traiterPaiementCommande(
   });
   if (count === 0) {
     throw new Error(`Commande ${commande.id} modifiée pendant le traitement du paiement : Stripe réessaiera.`);
+  }
+
+  // Code promo utilisé (US-19, #101) : compté au paiement seulement (RM-10). Une commande remboursée
+  // faute de stock (plus haut) ne le compte pas. Un dépassement du maximum (commande payée après son
+  // annulation ou à la dernière seconde, utilisationsDepassees) est accepté et journalisé (revue #164).
+  if (commande.codePromoId) {
+    const code = await tx.codePromo.update({
+      where: { id: commande.codePromoId },
+      data: { utilisations: { increment: 1 } },
+      select: { code: true, utilisations: true, utilisationsMax: true },
+    });
+    if (utilisationsDepassees(code)) {
+      console.warn(
+        `Webhook Stripe : code promo ${code.code} utilisé ${code.utilisations} fois pour un maximum de ${code.utilisationsMax} (commande n° ${commande.numero} payée après son annulation ou à la fin de sa réservation).`,
+      );
+    }
   }
 
   // Panier vidé : les produits sont achetés (le code promo a été copié dans la commande, RM-10)
