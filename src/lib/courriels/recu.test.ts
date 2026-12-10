@@ -112,3 +112,37 @@ describe("genererRecu — sécurité", () => {
     expect(echapperHtml(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
   });
 });
+
+describe("genererRecu — copie au bénévole livreur (US-07, #73)", () => {
+  const copie = genererRecu(commande, client, { pourLivreur: true });
+
+  it("sujet pour la livraison, avec le numéro et le destinataire", () => {
+    expect(copie.sujet).toBe("Commande n° 12 à livrer — Mammy McBee");
+  });
+
+  it.each(["html", "texte"] as const)("version %s : même détail et même adresse que le reçu, avec le téléphone", (version) => {
+    const contenu = copie[version];
+    expect(contenu).toContain("Commande n° 12");
+    expect(contenu).toContain("Bonbons au miel");
+    expect(contenu).toContain("15 rue des Pommiers");
+    expect(contenu).toContain("819-555-0123");
+    expect(contenu).toContain("deux jours ouvrables");
+    expect(contenu).not.toContain("Bonjour Lynda"); // le bénévole n'est pas le client
+    expect(contenu).not.toContain("Conservez ce reçu");
+  });
+
+  it("sans téléphone : le courriel du client est ajouté pour le joindre", () => {
+    const sansTelephone = genererRecu({ ...commande, livraisonTelephone: null }, client, { pourLivreur: true });
+    expect(sansTelephone.texte).toContain("Courriel du client : lynda@exemple.com");
+    expect(sansTelephone.html).toContain("Courriel du client : lynda@exemple.com");
+  });
+
+  it("avec téléphone : pas de ligne « Courriel du client » (le téléphone suffit)", () => {
+    expect(copie.texte).not.toContain("Courriel du client");
+  });
+
+  it("le reçu du client ne contient jamais la ligne du livreur", () => {
+    const recuClient = genererRecu({ ...commande, livraisonTelephone: null }, client);
+    expect(recuClient.texte).not.toContain("Courriel du client");
+  });
+});

@@ -1002,6 +1002,14 @@ h2 {
   transform: none;
 }
 
+/* Détail de la commande dans la popup de confirmation (#65) */
+.popup-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
 /* ---------- Amis du Rûcher ---------- */
 
 .rangee-centree {

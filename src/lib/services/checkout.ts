@@ -7,6 +7,7 @@ import "server-only";
 import type { Commande, LigneCommande, Utilisateur } from "@prisma/client";
 import { adressesRetourCheckout, expirationSessionCheckout, lignesCheckout } from "@/lib/checkout";
 import { prisma } from "@/lib/prisma";
+import { messageRefus } from "@/lib/refus";
 import { stripe } from "@/lib/stripe";
 
 type CommandeAPayer = Pick<Commande, "id" | "numero" | "tpsEnCents" | "tvqEnCents" | "totalEnCents"> & {
@@ -40,7 +41,7 @@ export async function creerSessionCheckout(params: {
         : { customer_email: utilisateur.courriel }),
       expires_at: expirationSessionCheckout(maintenant), // RM-02 : réservation de 30 min
       locale: "fr-CA",
-      ...adressesRetourCheckout(origine),
+      ...adressesRetourCheckout(origine, commande.numero),
     },
     // Un nouvel essai de la même requête (réseau) ne crée pas une 2e session pour la commande
     { idempotencyKey: `checkout-${commande.id}` },
@@ -76,4 +77,33 @@ export async function expirerSessionsCheckout(sessionIds: string[]): Promise<voi
       }
     }),
   );
+}
+
+// Retour de Stripe sans paiement (cancel_url, #68) : état de la commande du client pour la popup.
+// - refus : motif du dernier refus de carte de la session (Stripe garde le client sur sa page après
+//   un refus; il revient ici par le lien de retour), sinon null (simple abandon). Lu aussi pour une
+//   commande déjà ANNULEE (session expirée pendant que le client restait chez Stripe, revue #152);
+// - expireLe : fin de la réservation (RM-02), tant que la commande est EN_ATTENTE.
+// Filtrée sur l'utilisateur connecté (RM-08). Si Stripe ne répond pas, on affiche l'abandon.
+export async function etatPaiementNonFinalise(utilisateurId: string, numero: number) {
+  const commande = await prisma.commande.findFirst({
+    where: { numero, utilisateurId },
+    select: { statut: true, expireLe: true, stripeCheckoutSessionId: true },
+  });
+  if (!commande) return null;
+
+  let refus: string | null = null;
+  const nonPayee = commande.statut === "EN_ATTENTE" || commande.statut === "ANNULEE";
+  if (nonPayee && commande.stripeCheckoutSessionId) {
+    try {
+      const session = await stripe().checkout.sessions.retrieve(commande.stripeCheckoutSessionId, {
+        expand: ["payment_intent"],
+      });
+      const intention = typeof session.payment_intent === "object" ? session.payment_intent : null;
+      refus = messageRefus(intention?.last_payment_error);
+    } catch (erreur) {
+      console.error(`Lecture de la session Stripe de la commande ${numero} impossible :`, erreur);
+    }
+  }
+  return { statut: commande.statut, expireLe: commande.expireLe, refus };
 }

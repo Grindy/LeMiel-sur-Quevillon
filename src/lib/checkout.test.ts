@@ -94,10 +94,10 @@ describe("expirationSessionCheckout", () => {
 });
 
 describe("adressesRetourCheckout", () => {
-  it("revient au panier avec le paramètre de retour, et l'identifiant de session au succès", () => {
-    expect(adressesRetourCheckout("http://localhost:3000/")).toEqual({
+  it("revient au panier avec l'identifiant de session au succès, et le numéro de commande sinon", () => {
+    expect(adressesRetourCheckout("http://localhost:3000/", 12)).toEqual({
       success_url: "http://localhost:3000/panier?paiement=succes&session_id={CHECKOUT_SESSION_ID}",
-      cancel_url: "http://localhost:3000/panier?paiement=abandon",
+      cancel_url: "http://localhost:3000/panier?paiement=abandon&commande=12",
     });
   });
 });
