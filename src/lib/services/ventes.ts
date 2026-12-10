@@ -11,16 +11,25 @@ import {
   type OptionsCalcul,
 } from "@/lib/taxes";
 
-// Ventes brutes payées d'une année civile, en cents : somme (sous-total − rabais) des commandes
-// PAYEE, avant taxes (RM-17). Les commandes annulées, en attente ou remboursées ne comptent pas.
-// Les paiements d'abonnement seront ajoutés par #111.
+// Ventes brutes payées d'une année civile, en cents (RM-17), avant taxes et après rabais :
+// - commandes PAYEE : sous-total − rabais (les commandes annulées, en attente ou remboursées ne
+//   comptent pas);
+// - paiements d'abonnement « Amis du Rûcher » (#111), enregistrés par le webhook invoice.paid.
 export async function ventesBrutesAnnee(annee: number): Promise<number> {
   const { debut, fin } = bornesAnneeCivile(annee);
-  const { _sum } = await prisma.commande.aggregate({
-    where: { statut: "PAYEE", payeeLe: { gte: debut, lt: fin } },
-    _sum: { sousTotalEnCents: true, rabaisEnCents: true },
-  });
-  return (_sum.sousTotalEnCents ?? 0) - (_sum.rabaisEnCents ?? 0);
+  const [commandes, abonnements] = await Promise.all([
+    prisma.commande.aggregate({
+      where: { statut: "PAYEE", payeeLe: { gte: debut, lt: fin } },
+      _sum: { sousTotalEnCents: true, rabaisEnCents: true },
+    }),
+    prisma.paiementAbonnement.aggregate({
+      where: { payeLe: { gte: debut, lt: fin } },
+      _sum: { montantEnCents: true },
+    }),
+  ]);
+  return (
+    (commandes._sum.sousTotalEnCents ?? 0) - (commandes._sum.rabaisEnCents ?? 0) + (abonnements._sum.montantEnCents ?? 0)
+  );
 }
 
 // Calcule les totaux d'un panier ou d'une commande en appliquant le seuil de 30 000 $ (RM-17) :

@@ -149,3 +149,29 @@ export function recuAbonnement(facture: Pick<FactureLue, "billing_reason" | "tot
   if (facture.billing_reason === "subscription_cycle") return "renouvellement";
   return null;
 }
+
+// Paiement d'abonnement à compter dans les ventes de l'année du seuil de taxes (RM-17, #111), ou null
+// s'il n'y a rien à compter (facture qui ne vient pas d'un abonnement, montant à 0 $). Le montant est
+// avant taxes et après rabais (total_excluding_tax, comme le sous-total moins le rabais des
+// commandes); payeLe est la date du paiement chez Stripe (status_transitions.paid_at), sinon celle de
+// l'événement. Contrairement au reçu, toutes les raisons de facturation comptent (un prorata payé
+// est aussi une vente).
+export function paiementAbonnement(
+  facture: Pick<FactureLue, "parent"> & {
+    id: string;
+    subtotal: number;
+    total_excluding_tax: number | null;
+    status_transitions: { paid_at: number | null };
+  },
+  evenementCree: number,
+): { stripeInvoiceId: string; stripeSubscriptionId: string; montantEnCents: number; payeLe: Date } | null {
+  const stripeSubscriptionId = abonnementDeFacture(facture);
+  const montantEnCents = facture.total_excluding_tax ?? facture.subtotal;
+  if (!stripeSubscriptionId || montantEnCents <= 0) return null;
+  return {
+    stripeInvoiceId: facture.id,
+    stripeSubscriptionId,
+    montantEnCents,
+    payeLe: new Date((facture.status_transitions.paid_at ?? evenementCree) * 1000),
+  };
+}
