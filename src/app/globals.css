@@ -1182,6 +1182,23 @@ h2 {
   font-weight: bold;
 }
 
+/* Ventes comptées pour le seuil de taxes (RM-17, #111) */
+.encadre-seuil {
+  width: 100%;
+  padding: 1rem;
+  border-left: 0.4rem solid var(--color-ambre);
+  border-radius: 0.25rem;
+  background-color: #ffffff;
+}
+
+.encadre-seuil h3 {
+  margin: 0 0 0.5rem;
+}
+
+.encadre-seuil p {
+  margin: 0.25rem 0;
+}
+
 @media (max-width: 600px) {
   .formulaire-produit {
     grid-template-columns: 1fr;

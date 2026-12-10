@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { construireRapport, type Rapport } from "@/lib/rapport";
+import { construireRapport, type AbonnementsAnnee, type Rapport } from "@/lib/rapport";
 import {
   anneeCivile,
   bornesAnneeCivile,
@@ -68,4 +68,16 @@ export async function rapportVentesAnnee(annee: number): Promise<Rapport> {
     },
   });
   return construireRapport(lignes);
+}
+
+// Paiements d'abonnement « Amis du Rûcher » de l'année civile (#111), pour le rapport de /admin :
+// nombre de paiements et montant avant taxes (même source que ventesBrutesAnnee).
+export async function abonnementsAnnee(annee: number): Promise<AbonnementsAnnee> {
+  const { debut, fin } = bornesAnneeCivile(annee);
+  const { _count, _sum } = await prisma.paiementAbonnement.aggregate({
+    where: { payeLe: { gte: debut, lt: fin } },
+    _count: true,
+    _sum: { montantEnCents: true },
+  });
+  return { nombrePaiements: _count, montantEnCents: _sum.montantEnCents ?? 0 };
 }
