@@ -7,6 +7,7 @@ import "server-only";
 import type { Commande, LigneCommande, Utilisateur } from "@prisma/client";
 import { adressesRetourCheckout, expirationSessionCheckout, lignesCheckout } from "@/lib/checkout";
 import { prisma } from "@/lib/prisma";
+import { clientStripeExistant } from "@/lib/services/client-stripe";
 import { stripe } from "@/lib/stripe";
 
 type CommandeAPayer = Pick<Commande, "id" | "numero" | "tpsEnCents" | "tvqEnCents" | "totalEnCents"> & {
@@ -18,12 +19,15 @@ type CommandeAPayer = Pick<Commande, "id" | "numero" | "tpsEnCents" | "tvqEnCent
 // alors la réservation.
 export async function creerSessionCheckout(params: {
   commande: CommandeAPayer;
-  utilisateur: Pick<Utilisateur, "courriel" | "stripeCustomerId">;
+  utilisateur: Pick<Utilisateur, "id" | "courriel" | "stripeCustomerId">;
   origine: string;
   maintenant?: Date;
 }): Promise<string> {
   const { commande, utilisateur, origine, maintenant = new Date() } = params;
   const metadata = { commandeId: commande.id };
+  // Client vérifié dans le compte Stripe de la clé : celui d'un autre compte ou d'un autre mode
+  // (BD partagée) ferait refuser la session; il est alors oublié (revue #153)
+  const clientStripeId = await clientStripeExistant(utilisateur);
 
   const session = await stripe().checkout.sessions.create(
     {
@@ -35,9 +39,7 @@ export async function creerSessionCheckout(params: {
       // Aussi sur le paiement : charge.refunded (RM-04) ne reçoit que le PaymentIntent
       payment_intent_data: { metadata, description: `Commande n° ${commande.numero}` },
       // Client Stripe déjà connu (abonnement) ou, sinon, courriel prérempli
-      ...(utilisateur.stripeCustomerId
-        ? { customer: utilisateur.stripeCustomerId }
-        : { customer_email: utilisateur.courriel }),
+      ...(clientStripeId ? { customer: clientStripeId } : { customer_email: utilisateur.courriel }),
       expires_at: expirationSessionCheckout(maintenant), // RM-02 : réservation de 30 min
       locale: "fr-CA",
       ...adressesRetourCheckout(origine),

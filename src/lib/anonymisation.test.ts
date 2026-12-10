@@ -12,6 +12,7 @@ describe("donneesAnonymisees", () => {
       courriel: "supprime-cl123@anonyme.invalid",
       telephone: null,
       clerkId: null,
+      stripeCustomerId: null,
       anonymiseLe: maintenant,
     });
   });

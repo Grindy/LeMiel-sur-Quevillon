@@ -45,12 +45,17 @@ describe("tauxTaxesAbonnement", () => {
     expect(() => tauxTaxesAbonnement(true, { tps: "txr_tps" })).toThrow(/STRIPE_TAXE_TVQ/);
     expect(() => tauxTaxesAbonnement(true, { tvq: "txr_tvq" })).toThrow(/stripe:taxes/);
   });
+
+  it("refuse une valeur d'exemple copiée de .env.example (revue #153)", () => {
+    expect(() => tauxTaxesAbonnement(true, { tps: "txr_", tvq: "txr_tvq" })).toThrow(/invalide/);
+    expect(() => tauxTaxesAbonnement(true, { tps: "txr_tps", tvq: "txr_..." })).toThrow(/invalide/);
+  });
 });
 
 describe("adressesRetourAbonnement", () => {
   it("revient sur la page des Amis du Rûcher, sans barre oblique en double", () => {
     expect(adressesRetourAbonnement("https://exemple.com/")).toEqual({
-      success_url: "https://exemple.com/amis-du-rucher?abonnement=succes",
+      success_url: "https://exemple.com/amis-du-rucher?abonnement=succes&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://exemple.com/amis-du-rucher?abonnement=abandon",
     });
   });
@@ -73,7 +78,7 @@ describe("parametresSessionAbonnement", () => {
       metadata: { utilisateurId: "u1" },
       subscription_data: { metadata: { utilisateurId: "u1" } },
       locale: "fr-CA",
-      success_url: "http://localhost:3000/amis-du-rucher?abonnement=succes",
+      success_url: "http://localhost:3000/amis-du-rucher?abonnement=succes&session_id={CHECKOUT_SESSION_ID}",
     });
     expect(params.line_items).toEqual([{ price: "price_amis", quantity: 1 }]);
   });

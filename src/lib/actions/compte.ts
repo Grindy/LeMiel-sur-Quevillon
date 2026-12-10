@@ -9,9 +9,12 @@ import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { abonnementEncoreFacture } from "@/lib/abonnement";
+import { refusAbonnement } from "@/lib/abonnement-checkout";
 import { validerInfosPersonnelles } from "@/lib/infos-personnelles";
 import { prisma } from "@/lib/prisma";
+import { clientStripeExistant, mettreAJourClientStripe } from "@/lib/services/client-stripe";
 import { anonymiserUtilisateur, courrielPrincipal } from "@/lib/services/utilisateurs";
+import { stripe } from "@/lib/stripe";
 import { obtenirSession } from "@/lib/session";
 import type { EtatAction } from "./etat";
 
@@ -51,6 +54,8 @@ export async function modifierInfosPersonnelles(_etat: EtatAction, formData: For
     console.error("Modification des informations personnelles impossible :", erreur);
     return ERREUR_ENREGISTREMENT;
   }
+  // Nom du client Stripe (page de paiement, reçus de Stripe), revue #153
+  await mettreAJourClientStripe(utilisateur.stripeCustomerId, { prenom, nom });
 
   revalidatePath("/compte");
   return { ok: true, message: "Vos informations sont enregistrées." };
@@ -78,6 +83,8 @@ export async function synchroniserCourriel(): Promise<EtatAction> {
     console.error("Synchronisation du courriel impossible :", erreur);
     return ERREUR_ENREGISTREMENT;
   }
+  // Courriel du client Stripe (page de paiement, reçus de Stripe), revue #153
+  await mettreAJourClientStripe(session.utilisateur.stripeCustomerId, { courriel });
 
   revalidatePath("/compte");
   return { ok: true, message: "Votre courriel est modifié." };
@@ -95,13 +102,26 @@ export async function supprimerMesDonnees(): Promise<EtatAction> {
 
   // En attendant l'annulation automatique chez Stripe (#96) : sans elle, l'abonnement continuerait
   // d'être facturé après la suppression du compte.
+  // Vérifié aussi chez Stripe (revue #153) : tant que le webhook de #79 n'enregistre pas l'abonnement
+  // en BD, seul Stripe sait qu'il est actif. Si Stripe ne répond pas, on refuse par prudence.
+  const ABONNEMENT_ACTIF: EtatAction = {
+    ok: false,
+    message:
+      "Votre abonnement aux Amis du Rûcher est encore actif. Annulez-le d'abord avec « Gérer mon abonnement », puis revenez supprimer vos données.",
+  };
   const abonnement = await prisma.abonnement.findUnique({ where: { utilisateurId: utilisateur.id } });
-  if (abonnementEncoreFacture(abonnement)) {
-    return {
-      ok: false,
-      message:
-        "Votre abonnement aux Amis du Rûcher est encore actif. Annulez-le d'abord avec « Gérer mon abonnement », puis revenez supprimer vos données.",
-    };
+  if (abonnementEncoreFacture(abonnement)) return ABONNEMENT_ACTIF;
+  try {
+    const clientStripeId = await clientStripeExistant(utilisateur);
+    if (clientStripeId) {
+      const abonnements = await stripe().subscriptions.list({ customer: clientStripeId, status: "all", limit: 20 });
+      if (refusAbonnement({ abonnement: null, statutsStripe: abonnements.data.map((a) => a.status) })) {
+        return ABONNEMENT_ACTIF;
+      }
+    }
+  } catch (erreur) {
+    console.error("Vérification de l'abonnement chez Stripe impossible :", erreur);
+    return { ok: false, message: "Vos données n'ont pas pu être supprimées. Veuillez réessayer." };
   }
 
   try {

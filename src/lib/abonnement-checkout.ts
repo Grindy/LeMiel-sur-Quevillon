@@ -20,7 +20,8 @@ const STATUTS_DEJA_ABONNE: ReadonlySet<Abonnement["statut"]> = new Set(["ACTIF",
 
 // Statuts Stripe d'un abonnement qui bloque un 2e abonnement. Vérifiés chez Stripe en plus de la BD :
 // le webhook de #79 peut ne pas être encore arrivé (deux onglets, retour rapide sur la page).
-// « incomplete » (3-D Secure en attente) n'est pas compté : il expire de lui-même après 23 h.
+// « incomplete » (3-D Secure en attente) ne bloque pas : creerSessionAbonnement l'annule avant de
+// créer la nouvelle session, sinon il resterait payable pendant 23 h (revue #153).
 const STATUTS_STRIPE_OUVERTS: ReadonlySet<Stripe.Subscription.Status> = new Set([
   "active",
   "trialing",
@@ -51,19 +52,24 @@ export function tauxTaxesAbonnement(
   env: { tps?: string; tvq?: string } = { tps: process.env.STRIPE_TAXE_TPS, tvq: process.env.STRIPE_TAXE_TVQ },
 ): string[] {
   if (!percevoirTaxes) return [];
-  if (!env.tps || !env.tvq) {
+  // Format vérifié aussi : une valeur d'exemple copiée telle quelle (« txr_ » ou « txr_... ») serait
+  // refusée par Stripe avec un message moins clair (revue #153)
+  const valide = (taux?: string) => !!taux && /^txr_[A-Za-z0-9]+$/.test(taux);
+  if (!valide(env.tps) || !valide(env.tvq)) {
     throw new Error(
-      "STRIPE_TAXE_TPS ou STRIPE_TAXE_TVQ est absente : lancez « npm run stripe:taxes » et ajoutez les deux lignes dans .env.",
+      "STRIPE_TAXE_TPS ou STRIPE_TAXE_TVQ est absente ou invalide (txr_…) : lancez « npm run stripe:taxes » et ajoutez les deux lignes dans .env.",
     );
   }
-  return [env.tps, env.tvq];
+  return [env.tps!, env.tvq!];
 }
 
 // Adresses de retour sur la page des Amis du Rûcher, avec la popup de confirmation ou d'abandon.
+// {CHECKOUT_SESSION_ID} est remplacé par Stripe : la page vérifie que la session est bien un
+// abonnement payé de l'utilisateur connecté avant de le remercier (revue #153).
 export function adressesRetourAbonnement(origine: string): { success_url: string; cancel_url: string } {
   const base = origine.replace(/\/+$/, "");
   return {
-    success_url: `${base}/amis-du-rucher?abonnement=succes`,
+    success_url: `${base}/amis-du-rucher?abonnement=succes&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/amis-du-rucher?abonnement=abandon`,
   };
 }
