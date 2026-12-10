@@ -35,6 +35,28 @@ export async function obtenirPanier(utilisateurId: string | null): Promise<Ligne
   });
 }
 
+// Par produit : quantité dans le panier du client et exemplaires qu'il a réservés (#140). Comprend
+// les produits réservés par une commande EN_ATTENTE mais retirés du panier depuis : ces exemplaires
+// restent à lui (stockDisponiblePourClient), comme dans ajouterAuPanier. Invité : aucune entrée.
+export type QuantitesClient = Map<string, { dansLePanier: number; reserve: number }>;
+
+export async function obtenirQuantitesClient(utilisateurId: string | null): Promise<QuantitesClient> {
+  const quantites: QuantitesClient = new Map();
+  if (!utilisateurId) return quantites;
+  const [lignes, reservees] = await Promise.all([
+    prisma.produitPanier.findMany({
+      where: { panier: { utilisateurId } },
+      select: { produitId: true, quantite: true },
+    }),
+    quantitesReservees(prisma, utilisateurId),
+  ]);
+  for (const [produitId, reserve] of reservees) quantites.set(produitId, { dansLePanier: 0, reserve });
+  for (const { produitId, quantite } of lignes) {
+    quantites.set(produitId, { dansLePanier: quantite, reserve: reservees.get(produitId) ?? 0 });
+  }
+  return quantites;
+}
+
 // Récapitulatif du panier (#56, US-03), calculé côté serveur à partir des prix de la BD (RM-12) :
 // taxes par ligne de src/lib/taxes.ts (RM-13, RM-16) et seuil de 30 000 $ de ventes de l'année
 // (RM-17, calculerTotauxAvecSeuil). La création de la commande (#59) fait le même calcul : le total
