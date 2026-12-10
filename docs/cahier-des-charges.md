@@ -582,6 +582,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | CodePromo | `id`, `code` (unique), `pourcentage`, `expireLe`, `utilisationsMax?`, `utilisations`, `reserveAmis`, `actif`, `creeLe` |
 | Abonnement | `id`, `utilisateurId` (unique), `stripeSubscriptionId` (unique), `stripePriceId`, `statut: StatutAbonnement`, `finPeriodeCourante`, `annuleFinPeriode`, `graceJusquA?`, `creeLe`, `modifieLe` |
 | EvenementWebhook | `id` (identifiant de l'événement Stripe), `type`, `recuLe` |
+| LimiteRequete | `cle` (« action:utilisateurId ») + `fenetre` (début de la minute) (clé composée), `compte` |
 
 ### 9.2 Relations
 
@@ -600,6 +601,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | CodePromo — Panier | Un code promo est appliqué à 0..* paniers ; un panier a 0..1 code promo appliqué (recopié dans la commande au paiement). |
 
 `EvenementWebhook` n'a aucune relation : c'est un registre des événements Stripe déjà traités.
+`LimiteRequete` n'a aucune relation : c'est un compteur des requêtes sensibles par action, utilisateur et minute (ENF-04).
 
 ### 9.3 Énumérations
 

@@ -245,3 +245,15 @@ model EvenementWebhook {
   type   String
   recuLe DateTime @default(now())
 }
+
+// ─── Sécurité ────────────────────────────────────────────────────────────────
+
+// Limite des requêtes sensibles (ENF-04) : nombre d'appels par action et utilisateur, par minute.
+// Pas de relation : la clé contient l'identifiant de l'utilisateur (src/lib/services/limite-requetes.ts).
+model LimiteRequete {
+  cle     String // « action:utilisateurId » (ex. « paiement:cl123 »)
+  fenetre DateTime // début de la minute (UTC)
+  compte  Int      @default(0)
+
+  @@id([cle, fenetre])
+}
