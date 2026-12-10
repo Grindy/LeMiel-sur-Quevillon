@@ -9,9 +9,14 @@ import { QUANTITE_MAX_LIGNE, stockDisponiblePourClient } from "./panier";
 import type { StatutProduit } from "@prisma/client";
 
 export const NOM_TEMOIN_PANIER = "lmsq_panier_invite";
+// Jeton aléatoire du panier d'invité (revue #161), écrit avec le premier produit ajouté. La fusion
+// le retient dans Panier.jetonInviteFusionne : deux requêtes qui portent le même témoin (deux
+// onglets rafraîchis après la connexion) ne fusionnent qu'une fois.
+export const NOM_TEMOIN_JETON = "lmsq_panier_invite_jeton";
 export const DUREE_TEMOIN_PANIER_S = 30 * 24 * 60 * 60; // 30 jours
 export const MAX_LIGNES_INVITE = 50; // garde le témoin bien sous la limite de 4 Ko des navigateurs
 export const MESSAGE_PANIER_PLEIN = `Le panier ne peut contenir plus de ${MAX_LIGNES_INVITE} produits différents.`;
+export const MESSAGE_LIGNE_PLEINE = `Le panier ne peut contenir plus de ${QUANTITE_MAX_LIGNE} exemplaires d'un même produit.`;
 
 export type LigneInvite = { produitId: string; quantite: number };
 
@@ -19,6 +24,8 @@ const ID_VALIDE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Valeur du témoin → lignes valides, dans l'ordre d'ajout. Valeur absente, illisible ou modifiée :
 // les lignes invalides sont ignorées (jamais d'erreur), un produit en double n'est gardé qu'une fois.
+// Une quantité au-delà de QUANTITE_MAX_LIGNE est ramenée à ce maximum plutôt qu'ignorée (revue
+// #161) : la ligne ne disparaît pas du panier sans message.
 export function lirePanierInvite(valeur: string | undefined): LigneInvite[] {
   if (!valeur) return [];
   let donnees: unknown;
@@ -34,12 +41,25 @@ export function lirePanierInvite(valeur: string | undefined): LigneInvite[] {
     if (!Array.isArray(element) || element.length !== 2) continue;
     const [produitId, quantite] = element;
     if (typeof produitId !== "string" || !ID_VALIDE.test(produitId)) continue;
-    if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX_LIGNE) continue;
+    if (!Number.isInteger(quantite) || quantite < 1) continue;
     if (lignes.some((l) => l.produitId === produitId)) continue;
-    lignes.push({ produitId, quantite });
+    lignes.push({ produitId, quantite: Math.min(quantite, QUANTITE_MAX_LIGNE) });
     if (lignes.length === MAX_LIGNES_INVITE) break;
   }
   return lignes;
+}
+
+const JETON_VALIDE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Valeur du témoin du jeton → jeton (UUID), ou null s'il est absent ou modifié
+export function lireJetonPanier(valeur: string | undefined): string | null {
+  return valeur && JETON_VALIDE.test(valeur) ? valeur : null;
+}
+
+// Vrai si ce panier d'invité a déjà été fusionné dans ce panier du compte. Sans jeton (témoin plus
+// ancien ou modifié), la fusion se fait : on ne peut pas savoir, et c'est le comportement d'avant.
+export function fusionDejaFaite(jetonDuCompte: string | null, jetonDuTemoin: string | null): boolean {
+  return jetonDuTemoin !== null && jetonDuCompte === jetonDuTemoin;
 }
 
 // Lignes → valeur du témoin (format compact : [["id", 2], …])

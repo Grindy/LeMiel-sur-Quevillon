@@ -70,7 +70,11 @@ export async function obtenirQuantitesClient(utilisateurId: string | null): Prom
 async function obtenirPanierInvite(): Promise<LignePanier[]> {
   const lignes = await lireTemoinPanier();
   if (lignes.length === 0) return [];
-  const produits = await prisma.produit.findMany({ where: { id: { in: lignes.map((l) => l.produitId) } } });
+  // Produits non publiés (BROUILLON) exclus (revue #161) : le témoin n'est pas signé, et un invité
+  // qui y écrirait l'identifiant d'un brouillon en verrait sinon le nom, le prix et la photo
+  const produits = await prisma.produit.findMany({
+    where: { id: { in: lignes.map((l) => l.produitId) }, statut: { not: "BROUILLON" } },
+  });
   const parId = new Map(produits.map((p) => [p.id, p]));
   return lignes.flatMap(({ produitId, quantite }) => {
     const produit = parId.get(produitId);
