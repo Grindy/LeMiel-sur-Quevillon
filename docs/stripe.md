@@ -177,7 +177,7 @@ Abonnement (#78) : se connecter avec un compte qui n'est pas abonné, aller sur 
 
 Gérer l'abonnement (#81, #82) : cliquer sur « Gérer mon abonnement » (`/amis-du-rucher` ou `/compte`) ouvre le portail de Stripe en français. Y annuler l'abonnement : au retour, la ligne `Abonnement` a `annuleFinPeriode` à vrai (webhook `customer.subscription.updated`) et le client reste Ami du Rûcher. Reprendre l'abonnement dans le portail remet `annuleFinPeriode` à faux. Pour voir la fin de l'abonnement sans attendre un mois : Stripe → l'abonnement → **Cancel subscription** → **Immediately** : le webhook `customer.subscription.deleted` passe la ligne à `ANNULE` et la page affiche de nouveau « Je m'abonne! ».
 
-Renouvellement refusé (US-13, #83, #85) : `npm run stripe:essai-echec` fait le scénario avec une horloge de test (Test Clock) de Stripe, qui fait avancer le temps d'un client sans attendre un mois. Préalables : `npm run dev` et `npm run stripe:ecouter` ouverts, et un **compte de test** créé sur le site (ex. `test+clerk_test@exemple.com`, code `424242`), sans abonnement (le script refuse un compte abonné, pour ne jamais remplacer un vrai abonnement). Une étape à la fois, en regardant la console de `npm run dev` et `/compte` entre chaque :
+Renouvellement refusé (US-13, #83, #85) : `npm run stripe:essai-echec` fait le scénario avec une horloge de test (Test Clock) de Stripe, qui fait avancer le temps d'un client sans attendre un mois. Préalables : `npm run dev` et `npm run stripe:ecouter` ouverts, et un **compte de test** créé sur le site (ex. `test+clerk_test@exemple.com`, code `424242`), qui n'a jamais rien acheté ni d'abonnement : le script refuse un compte abonné ou qui a déjà un client Stripe, pour ne jamais remplacer un vrai abonnement ni perdre le lien vers un vrai client. Un essai en cours doit être nettoyé (`nettoyer`) avant d'en créer un autre. Une étape à la fois, en regardant la console de `npm run dev` et `/compte` entre chaque :
 
 | Commande (`npm run stripe:essai-echec -- …`) | Ce qu'elle fait | Attendu |
 |---|---|---|
@@ -187,7 +187,7 @@ Renouvellement refusé (US-13, #83, #85) : `npm run stripe:essai-echec` fait le 
 | `reparer <courriel>` | carte 4242 par défaut et facture en retard payée (ou « Gérer mon abonnement » sur le site) | `ACTIF`, `graceJusquA` vide, reçu de renouvellement |
 | `avancer <courriel> 8` (après `refuser`, sans `reparer`) | horloge après le dernier essai | abonnement annulé par Stripe (section 6) : `ANNULE`, plus Ami du Rûcher |
 | `etat <courriel>` | état chez Stripe et dans la BD | — |
-| `nettoyer <courriel>` | horloge supprimée, avec son client et son abonnement | — |
+| `nettoyer <courriel>` | horloge supprimée, avec son client et son abonnement; client retiré du compte | ligne `Abonnement` de l'essai à `ANNULE` (mise à jour par le script, même sans webhook) |
 
 `graceJusquA` est calculée avec l'heure réelle, pas celle de l'horloge : après `avancer`, la grâce affichée par le site n'est pas finie. Pour refaire le scénario, lancer `nettoyer`, puis `creer`.
 

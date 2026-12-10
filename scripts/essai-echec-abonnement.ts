@@ -10,9 +10,11 @@
 //
 // Préalables : « npm run dev » et « npm run stripe:ecouter » ouverts (les webhooks font le travail du
 // site), et un COMPTE DE TEST créé sur le site (ex. test+clerk_test@exemple.com, code 424242). Le
-// compte ne doit pas avoir d'abonnement ouvert : le script le refuse, pour ne jamais remplacer un
-// vrai abonnement. Le client Stripe de l'horloge est enregistré dans Utilisateur.stripeCustomerId,
-// pour que « Gérer mon abonnement » ouvre son portail.
+// compte ne doit avoir ni abonnement ouvert ni client Stripe (aucun achat ni abonnement) : le script
+// le refuse, pour ne jamais remplacer un vrai abonnement ni perdre le lien vers un vrai client Stripe
+// (revue #163). Le client Stripe de l'horloge est enregistré dans Utilisateur.stripeCustomerId, pour
+// que « Gérer mon abonnement » ouvre son portail. Un essai déjà en cours doit être nettoyé avant
+// d'en créer un autre (sinon son horloge ne pourrait plus être supprimée par « nettoyer »).
 //
 // Limite : graceJusquA est calculée avec l'heure réelle (graceAFixer), pas celle de l'horloge. Après
 // « avancer », la grâce affichée par le site n'est donc pas finie; seuls les statuts de Stripe
@@ -50,6 +52,29 @@ async function clientDeLEssai(utilisateur: Contexte["utilisateur"]): Promise<Str
   }
   const horloge = typeof client.test_clock === "string" ? client.test_clock : client.test_clock.id;
   return { ...client, test_clock: horloge };
+}
+
+// Client Stripe déjà enregistré dans le compte, avant « creer » (revue #163) :
+// - client d'essai encore là → refus : « nettoyer » d'abord, sinon son horloge serait perdue;
+// - vrai client (achats, ancien abonnement) → refus : le remplacer couperait le lien avec ses
+//   factures et créerait un 2e client au prochain abonnement;
+// - absent, supprimé ou introuvable (autre compte Stripe, autre mode) → rien à protéger.
+async function verifierAucunClient(utilisateur: Contexte["utilisateur"]) {
+  if (!utilisateur.stripeCustomerId) return;
+  let client: Stripe.Customer | Stripe.DeletedCustomer;
+  try {
+    client = await stripe().customers.retrieve(utilisateur.stripeCustomerId);
+  } catch (erreur) {
+    if ((erreur as { code?: string }).code === "resource_missing") return;
+    throw erreur;
+  }
+  if (client.deleted) return;
+  if (client.metadata.essai85 === "oui") {
+    throw new Error("Un essai est déjà en cours pour ce compte : lancez « nettoyer » avant de recommencer.");
+  }
+  throw new Error(
+    `Ce compte a déjà un client Stripe (${client.id}) : utilisez un compte de test qui n'a jamais rien acheté ni d'abonnement.`,
+  );
 }
 
 async function abonnementDeLEssai(clientId: string): Promise<Stripe.Subscription> {
@@ -90,6 +115,7 @@ async function creer(utilisateur: Contexte["utilisateur"]) {
   if (abonnement && (STATUTS_OUVERTS as readonly string[]).includes(abonnement.statut)) {
     throw new Error(`Ce compte a déjà un abonnement ${abonnement.statut} : utilisez un compte de test sans abonnement.`);
   }
+  await verifierAucunClient(utilisateur);
 
   const maintenant = Math.floor(Date.now() / 1000);
   const horloge = await stripe().testHelpers.testClocks.create({
@@ -102,10 +128,11 @@ async function creer(utilisateur: Contexte["utilisateur"]) {
     test_clock: horloge.id,
     metadata: { utilisateurId: utilisateur.id, essai85: "oui" },
   });
+  // Comme « Je m'abonne! » : le client Stripe est celui du compte (portail de « Gérer mon abonnement »).
+  // Enregistré tout de suite : si une étape suivante échoue, « nettoyer » retrouve l'horloge.
+  await prisma.utilisateur.update({ where: { id: utilisateur.id }, data: { stripeCustomerId: client.id } });
   const carte = await stripe().paymentMethods.attach("pm_card_visa", { customer: client.id });
   await stripe().customers.update(client.id, { invoice_settings: { default_payment_method: carte.id } });
-  // Comme « Je m'abonne! » : le client Stripe est celui du compte (portail de « Gérer mon abonnement »)
-  await prisma.utilisateur.update({ where: { id: utilisateur.id }, data: { stripeCustomerId: client.id } });
 
   const nouvel = await stripe().subscriptions.create({
     customer: client.id,
@@ -170,10 +197,20 @@ async function etat(utilisateur: Contexte["utilisateur"]) {
 
 async function nettoyer(utilisateur: Contexte["utilisateur"]) {
   const client = await clientDeLEssai(utilisateur);
-  // Supprimer l'horloge supprime aussi son client et son abonnement (customer.subscription.deleted → ANNULE)
+  // Abonnements de l'essai, lus AVANT de supprimer l'horloge (ils disparaissent avec elle)
+  const { data } = await stripe().subscriptions.list({ customer: client.id, status: "all", limit: 20 });
+  // Supprimer l'horloge supprime aussi son client et son abonnement
   await stripe().testHelpers.testClocks.del(client.test_clock);
   await prisma.utilisateur.update({ where: { id: utilisateur.id }, data: { stripeCustomerId: null } });
+  // La ligne de l'essai passe à ANNULE ici, sans attendre customer.subscription.deleted (revue #163) :
+  // le webhook peut ne jamais arriver (stripe:ecouter fermé, objets supprimés avec l'horloge). Seule la
+  // ligne d'un abonnement de l'essai est touchée.
+  const { count } = await prisma.abonnement.updateMany({
+    where: { utilisateurId: utilisateur.id, stripeSubscriptionId: { in: data.map((a) => a.id) } },
+    data: { statut: "ANNULE", annuleFinPeriode: false, graceJusquA: null },
+  });
   console.log(`Horloge ${client.test_clock} supprimée, avec son client et son abonnement.`);
+  console.log(count > 0 ? "Ligne Abonnement de l'essai passée à ANNULE." : "Aucune ligne Abonnement de l'essai dans la BD.");
 }
 
 async function main() {
