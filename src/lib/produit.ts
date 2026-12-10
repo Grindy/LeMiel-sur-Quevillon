@@ -143,7 +143,10 @@ export function validerProduit(
 // ─── Photo du produit (#45) ──────────────────────────────────────────────────
 
 export const TYPES_IMAGE = ["image/jpeg", "image/png", "image/webp"] as const;
-export const TAILLE_MAX_IMAGE = 4 * 1024 * 1024; // 4 Mo (limite des server actions : next.config.ts)
+// 4 Mo. Doit rester sous la limite des server actions (5 Mo, next.config.ts) et sous celle de Vercel
+// (4,5 Mo par requête, photo + autres champs). Aussi vérifiée dans le navigateur (FormulaireProduit) :
+// un envoi plus lourd est refusé avant d'atteindre l'action, qui ne pourrait pas répondre.
+export const TAILLE_MAX_IMAGE = 4 * 1024 * 1024;
 
 export type ResultatImage = { succes: true; image: File | null } | { succes: false; erreur: string };
 

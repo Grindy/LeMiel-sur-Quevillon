@@ -8,7 +8,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      // Photo d'au plus 4 Mo (TAILLE_MAX_IMAGE, src/lib/produit.ts) + les autres champs du formulaire
+      // Photo d'au plus 4 Mo (TAILLE_MAX_IMAGE, src/lib/produit.ts) + les autres champs du formulaire.
+      // Au-delà, Next refuse l'envoi avant l'action (le message vient alors de Formulaire). Sur Vercel,
+      // la limite réelle est de 4,5 Mo par requête : augmenter cette valeur n'y change rien.
       bodySizeLimit: "5mb",
     },
   },
