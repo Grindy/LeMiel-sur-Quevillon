@@ -13,7 +13,8 @@ import {
   tauxTaxesAbonnement,
 } from "@/lib/abonnement-checkout";
 import { prisma } from "@/lib/prisma";
-import { obtenirClientStripe } from "@/lib/services/client-stripe";
+import { adresseRetourPortail, MESSAGE_AUCUN_ABONNEMENT } from "@/lib/portail";
+import { clientStripeExistant, expirerSessionsAbonnementOuvertes, obtenirClientStripe } from "@/lib/services/client-stripe";
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
 import { stripe } from "@/lib/stripe";
 import { anneeCivile, doitPercevoirTaxes } from "@/lib/taxes";
@@ -94,6 +95,42 @@ export async function creerSessionAbonnement(params: {
   );
 }
 
+// « Gérer mon abonnement » (US-12, #81) : session du portail client de Stripe, configurée par
+// « npm run stripe:portail » (#80) : changer sa carte, annuler à la fin de la période payée sans
+// remboursement (RM-09), voir ses factures. Les changements faits dans le portail reviennent par les
+// webhooks customer.subscription.updated et .deleted (#82).
+// Ouvert à tout client qui a un client Stripe (pas seulement aux Amis valides) : un abonné en
+// retard doit pouvoir changer sa carte (US-13). Lance une erreur si Stripe ou la configuration fait
+// défaut.
+export async function creerSessionPortail(params: {
+  utilisateur: Pick<Utilisateur, "id">;
+  origine: string;
+  pageRetour: unknown;
+}): Promise<ResultatSessionAbonnement> {
+  const { utilisateur, origine, pageRetour } = params;
+
+  const configuration = process.env.STRIPE_PORTAIL_CONFIG;
+  if (!configuration) throw new Error("STRIPE_PORTAIL_CONFIG est absente : lancez « npm run stripe:portail ».");
+
+  const fiche = await prisma.utilisateur.findUnique({
+    where: { id: utilisateur.id },
+    select: { id: true, stripeCustomerId: true },
+  });
+  if (!fiche) return { ok: false, message: MESSAGE_MODE_DEMO };
+
+  // Client absent, ou d'un autre compte Stripe ou d'un autre mode (oublié par clientStripeExistant)
+  const clientStripeId = await clientStripeExistant(fiche);
+  if (!clientStripeId) return { ok: false, message: MESSAGE_AUCUN_ABONNEMENT };
+
+  const session = await stripe().billingPortal.sessions.create({
+    customer: clientStripeId,
+    configuration,
+    locale: "fr-CA",
+    return_url: adresseRetourPortail(origine, pageRetour),
+  });
+  return { ok: true, url: session.url };
+}
+
 // Retour de Stripe sur ?abonnement=succes&session_id=… (revue #153) : vrai seulement si la session
 // est un abonnement de CET utilisateur, payé. Un invité ou une adresse tapée à la main ne voit pas
 // la popup de remerciement. Si Stripe ne répond pas, on ne l'affiche pas non plus.
@@ -118,23 +155,6 @@ async function annulerAbonnementsIncomplets(abonnements: { id: string; status: s
           await stripe().subscriptions.cancel(a.id);
         } catch (erreur) {
           console.error(`Abonnement Stripe incomplet ${a.id} non annulé :`, erreur);
-        }
-      }),
-  );
-}
-
-// Expire les sessions Checkout d'abonnement encore ouvertes du client. Une erreur (session payée ou
-// expirée entre-temps) est seulement journalisée : la vérification de l'étape 2 reste le filet.
-async function expirerSessionsAbonnementOuvertes(clientStripeId: string): Promise<void> {
-  const ouvertes = await stripe().checkout.sessions.list({ customer: clientStripeId, status: "open", limit: 20 });
-  await Promise.all(
-    ouvertes.data
-      .filter((session) => session.mode === "subscription")
-      .map(async (session) => {
-        try {
-          await stripe().checkout.sessions.expire(session.id);
-        } catch (erreur) {
-          console.error(`Session d'abonnement Stripe ${session.id} non expirée :`, erreur);
         }
       }),
   );

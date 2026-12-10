@@ -9,7 +9,8 @@ import BoiteMessages from "../components/BoiteMessages";
 // « Supprimer mes données » (US-28, #97) : avertissement (irréversible, commandes conservées) et
 // confirmation dans une popup avant d'appeler supprimerMesDonnees (#95). Après la suppression, le
 // compte Clerk n'existe plus : on recharge la page d'accueil, où la personne arrive déconnectée.
-export default function SupprimerCompte() {
+// abonne : Ami du Rûcher; l'abonnement sera annulé immédiatement, sans remboursement (#96)
+export default function SupprimerCompte({ abonne }: { abonne: boolean }) {
   const [confirmation, setConfirmation] = useState(false);
   const [etat, setEtat] = useState<EtatAction>(null);
   const [enCours, demarrer] = useTransition();
@@ -70,6 +71,12 @@ export default function SupprimerCompte() {
                 adresses et votre panier seront supprimés et vous ne pourrez plus vous connecter avec
                 ce compte.
               </p>
+              {abonne && (
+                <p>
+                  <strong>Votre abonnement aux Amis du Rûcher sera annulé immédiatement</strong>, sans
+                  remboursement du mois en cours.
+                </p>
+              )}
               <p>
                 Vos commandes sont conservées pour la comptabilité de l&apos;organisme, avec le
                 nom, le téléphone et l&apos;adresse de livraison inscrits sur chacune.
