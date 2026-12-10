@@ -15,8 +15,7 @@ export const metadata: Metadata = {
 export default async function Produits() {
   const session = await obtenirSession();
   // Quantité déjà dans le panier du client et exemplaires qu'il a réservés, par produit (#140),
-  // y compris les réservations d'un produit retiré du panier depuis. Invité : rien, en attendant le
-  // panier d'invité (#120).
+  // y compris les réservations d'un produit retiré du panier depuis. Invité : lignes de son témoin (#120).
   const [produits, quantitesClient] = await Promise.all([
     listerProduitsCatalogue(),
     obtenirQuantitesClient(session?.utilisateur.id ?? null),

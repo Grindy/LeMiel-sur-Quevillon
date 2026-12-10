@@ -8,13 +8,10 @@
 import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { abonnementEncoreFacture } from "@/lib/abonnement";
-import { refusAbonnement } from "@/lib/abonnement-checkout";
 import { validerInfosPersonnelles } from "@/lib/infos-personnelles";
 import { prisma } from "@/lib/prisma";
-import { clientStripeExistant, mettreAJourClientStripe } from "@/lib/services/client-stripe";
+import { annulerAbonnementsStripe, mettreAJourClientStripe } from "@/lib/services/client-stripe";
 import { anonymiserUtilisateur, courrielPrincipal } from "@/lib/services/utilisateurs";
-import { stripe } from "@/lib/stripe";
 import { obtenirSession } from "@/lib/session";
 import type { EtatAction } from "./etat";
 
@@ -100,28 +97,20 @@ export async function supprimerMesDonnees(): Promise<EtatAction> {
   if (!session) return { ok: false, message: "Connectez-vous pour supprimer vos données." };
   const { utilisateur } = session;
 
-  // En attendant l'annulation automatique chez Stripe (#96) : sans elle, l'abonnement continuerait
-  // d'être facturé après la suppression du compte.
-  // Vérifié aussi chez Stripe (revue #153) : tant que le webhook de #79 n'enregistre pas l'abonnement
-  // en BD, seul Stripe sait qu'il est actif. Si Stripe ne répond pas, on refuse par prudence.
-  const ABONNEMENT_ACTIF: EtatAction = {
-    ok: false,
-    message:
-      "Votre abonnement aux Amis du Rûcher est encore actif. Annulez-le d'abord avec « Gérer mon abonnement », puis revenez supprimer vos données.",
-  };
-  const abonnement = await prisma.abonnement.findUnique({ where: { utilisateurId: utilisateur.id } });
-  if (abonnementEncoreFacture(abonnement)) return ABONNEMENT_ACTIF;
+  // Abonnement aux Amis du Rûcher annulé immédiatement chez Stripe, sans remboursement (US-28,
+  // critère 3, #96), AVANT de supprimer quoi que ce soit : si Stripe ne répond pas, rien n'est
+  // supprimé et la personne peut réessayer (sinon son compte serait supprimé et l'abonnement encore
+  // facturé). Stripe est la référence : l'abonnement peut y être ouvert sans être encore en BD.
+  let annules = 0;
   try {
-    const clientStripeId = await clientStripeExistant(utilisateur);
-    if (clientStripeId) {
-      const abonnements = await stripe().subscriptions.list({ customer: clientStripeId, status: "all", limit: 20 });
-      if (refusAbonnement({ abonnement: null, statutsStripe: abonnements.data.map((a) => a.status) })) {
-        return ABONNEMENT_ACTIF;
-      }
-    }
+    annules = await annulerAbonnementsStripe(utilisateur);
+    if (annules > 0) console.info(`Suppression du compte ${utilisateur.id} : ${annules} abonnement(s) annulé(s) chez Stripe.`);
   } catch (erreur) {
-    console.error("Vérification de l'abonnement chez Stripe impossible :", erreur);
-    return { ok: false, message: "Vos données n'ont pas pu être supprimées. Veuillez réessayer." };
+    console.error("Annulation de l'abonnement chez Stripe impossible :", erreur);
+    return {
+      ok: false,
+      message: "Votre abonnement aux Amis du Rûcher n'a pas pu être annulé. Vos données n'ont pas été supprimées. Veuillez réessayer.",
+    };
   }
 
   try {
@@ -141,6 +130,16 @@ export async function supprimerMesDonnees(): Promise<EtatAction> {
     }
   } catch (erreur) {
     console.error("Suppression des données impossible :", erreur);
+    // L'abonnement est déjà annulé chez Stripe (on ne peut pas le rétablir) : la personne doit le
+    // savoir, sinon elle croirait avoir encore son compte ET son abonnement (revue #160). Le webhook
+    // customer.subscription.deleted (#82) enregistre l'annulation en BD.
+    if (annules > 0) {
+      return {
+        ok: false,
+        message:
+          "Votre abonnement aux Amis du Rûcher a été annulé, mais vos données n'ont pas pu être supprimées. Veuillez réessayer de supprimer vos données.",
+      };
+    }
     return { ok: false, message: "Vos données n'ont pas pu être supprimées. Veuillez réessayer." };
   }
 
