@@ -7,6 +7,8 @@ import { revalidatePath } from "next/cache";
 import { statutApresEnregistrement } from "@/lib/catalogue";
 import { prisma } from "@/lib/prisma";
 import { validerImage, validerProduit, type ProduitValide } from "@/lib/produit";
+import { messageRenvoi } from "@/lib/reprise-courriels";
+import { envoyerCourrielsCommande } from "@/lib/services/courriels-commande";
 import { exigerAdministrateur } from "@/lib/session";
 import { stockageImagesConfigure, supprimerImageProduit, televerserImageProduit } from "@/lib/services/images";
 import type { EtatAction } from "./etat";
@@ -131,4 +133,21 @@ export async function modifierProduit(_etat: EtatAction, formData: FormData): Pr
 
   rafraichirPages();
   return { ok: true, message: `« ${champs.nom} » est modifié.` };
+}
+
+// « Renvoyer » dans « Courriels non envoyés » de /admin (#154) : envoie le reçu au client et la copie
+// au bénévole livreur qui n'ont pas pu partir après le paiement. Seuls les courriels pas encore
+// envoyés partent (recuEnvoyeLe, livraisonEnvoyeeLe) : un 2e clic n'envoie rien en double.
+export async function renvoyerCourrielsCommande(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  await exigerAdministrateur();
+  const commandeId = formData.get("commandeId");
+  if (typeof commandeId !== "string" || commandeId === "") {
+    return { ok: false, message: "Commande introuvable." };
+  }
+  const commande = await prisma.commande.findUnique({ where: { id: commandeId }, select: { numero: true } });
+  const resultat = await envoyerCourrielsCommande(commandeId);
+  if (!commande || !resultat) return { ok: false, message: "Cette commande n'est pas payée." };
+
+  revalidatePath("/admin");
+  return messageRenvoi(commande.numero, resultat);
 }

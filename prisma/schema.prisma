@@ -172,6 +172,11 @@ model Commande {
   payeeLe                 DateTime?
   creeLe                  DateTime  @default(now())
 
+  // Courriels envoyés après le paiement (#154) : remplis seulement quand l'envoi réussit. Vides sur une
+  // commande PAYEE : à renvoyer depuis /admin (reçu au client #72, copie au bénévole livreur #73).
+  recuEnvoyeLe       DateTime?
+  livraisonEnvoyeeLe DateTime?
+
   utilisateur Utilisateur     @relation(fields: [utilisateurId], references: [id], onDelete: Restrict)
   adresse     Adresse?        @relation(fields: [adresseId], references: [id], onDelete: SetNull)
   codePromo   CodePromo?      @relation(fields: [codePromoId], references: [id], onDelete: SetNull)

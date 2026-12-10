@@ -1244,3 +1244,16 @@ h2 {
   color: #c62828;
   font-size: 0.9em;
 }
+
+/* Texte lu par les lecteurs d'écran mais invisible (ex. en-tête de la colonne des boutons, #154) */
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
