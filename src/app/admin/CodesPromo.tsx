@@ -40,13 +40,17 @@ export default function CodesPromo({ codes, maintenant }: { codes: CodePromo[]; 
                   <td>{c.reserveAmis ? "Oui" : "Non"}</td>
                   <td>{etatCode(c, maintenant)}</td>
                   <td>
-                    <Formulaire action={basculerCodePromo}>
-                      <input type="hidden" name="codePromoId" value={c.id} />
-                      <input type="hidden" name="actif" value={String(!c.actif)} />
-                      <button type="submit" className="btn-action">
-                        {c.actif ? "Désactiver" : "Réactiver"}
-                      </button>
-                    </Formulaire>
+                    {/* Un code expiré est refusé, actif ou non : rien à désactiver ni à réactiver
+                        (pour prolonger une promotion, créer un nouveau code) */}
+                    {c.expireLe > maintenant && (
+                      <Formulaire action={basculerCodePromo}>
+                        <input type="hidden" name="codePromoId" value={c.id} />
+                        <input type="hidden" name="actif" value={String(!c.actif)} />
+                        <button type="submit" className="btn-action">
+                          {c.actif ? "Désactiver" : "Réactiver"}
+                        </button>
+                      </Formulaire>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -87,10 +91,11 @@ export default function CodesPromo({ codes, maintenant }: { codes: CodePromo[]; 
   );
 }
 
-// État affiché : désactivé par l'administrateur, expiré, épuisé ou actif
+// État affiché : expiré (en premier : il ne peut plus servir, actif ou non), désactivé par
+// l'administrateur, épuisé ou actif
 function etatCode(code: CodePromo, maintenant: Date): string {
-  if (!code.actif) return "Désactivé";
   if (code.expireLe <= maintenant) return "Expiré";
+  if (!code.actif) return "Désactivé";
   if (code.utilisationsMax !== null && code.utilisations >= code.utilisationsMax) return "Épuisé";
   return "Actif";
 }
