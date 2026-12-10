@@ -3,12 +3,14 @@ import Form from "next/form";
 import Banniere from "../components/Banniere";
 import BoiteMessages from "../components/BoiteMessages";
 import CodesPromo from "./CodesPromo";
+import CommunicationAmis from "./CommunicationAmis";
 import CourrielsNonEnvoyes from "./CourrielsNonEnvoyes";
 import RapportVentes from "./RapportVentes";
 import TableauDeBord from "./TableauDeBord";
 import { validerAnneeRapport } from "@/lib/rapport";
 import { exigerAdministrateur } from "@/lib/session";
 import { listerCodesPromo } from "@/lib/services/codes-promo";
+import { listerCodesProposables, listerDestinataires } from "@/lib/services/communications";
 import { listerCourrielsNonEnvoyes } from "@/lib/services/courriels-commande";
 import { listerProduitsAdmin } from "@/lib/services/produits";
 import { rapportVentesAnnee } from "@/lib/services/ventes";
@@ -37,11 +39,13 @@ export default async function Admin({ searchParams }: AdminProps) {
   const saisie = typeof parametre === "string" ? parametre : undefined;
   const validation = validerAnneeRapport(saisie ?? String(anneeCourante), anneeCourante);
 
-  const [produits, rapport, courrielsNonEnvoyes, codesPromo] = await Promise.all([
+  const [produits, rapport, courrielsNonEnvoyes, codesPromo, destinataires, codesProposables] = await Promise.all([
     listerProduitsAdmin(),
     validation.ok ? rapportVentesAnnee(validation.annee) : null,
     listerCourrielsNonEnvoyes(),
     listerCodesPromo(),
+    listerDestinataires(maintenant),
+    listerCodesProposables(maintenant),
   ]);
 
   return (
@@ -54,6 +58,12 @@ export default async function Admin({ searchParams }: AdminProps) {
         <TableauDeBord produits={produits} />
 
         <CodesPromo codes={codesPromo} maintenant={maintenant} />
+
+        {/* US-18 (#98) : courriel aux Amis du Rûcher, avec un code promo réservé aux Amis facultatif */}
+        <CommunicationAmis
+          destinataires={destinataires.length}
+          codes={codesProposables.map(({ id, code, pourcentage, expireLe }) => ({ id, code, pourcentage, expireLe }))}
+        />
 
         <section className="accueil-section" id="rapport">
           <h2 className="accueil-titre">Rapport des ventes</h2>

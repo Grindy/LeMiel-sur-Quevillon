@@ -18,6 +18,7 @@ classDiagram
     -Role role
     -String? stripeCustomerId
     -DateTime? anonymiseLe
+    -Boolean recoitCommunications
     -DateTime creeLe
     -DateTime modifieLe
     +anonymiser() void

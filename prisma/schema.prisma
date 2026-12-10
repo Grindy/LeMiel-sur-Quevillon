@@ -54,17 +54,20 @@ enum StatutAbonnement {
 // ─── Comptes ─────────────────────────────────────────────────────────────────
 
 model Utilisateur {
-  id               String    @id @default(cuid())
-  clerkId          String?   @unique // null une fois le compte anonymisé
-  prenom           String
-  nom              String
-  courriel         String    @unique // remplacé par une valeur neutre à l'anonymisation
-  telephone        String?
-  role             Role      @default(CLIENT)
-  stripeCustomerId String?   @unique
-  anonymiseLe      DateTime? // Loi 25 (ENF-05) : date de suppression des données personnelles
-  creeLe           DateTime  @default(now())
-  modifieLe        DateTime  @updatedAt
+  id                   String    @id @default(cuid())
+  clerkId              String?   @unique // null une fois le compte anonymisé
+  prenom               String
+  nom                  String
+  courriel             String    @unique // remplacé par une valeur neutre à l'anonymisation
+  telephone            String?
+  role                 Role      @default(CLIENT)
+  stripeCustomerId     String?   @unique
+  anonymiseLe          DateTime? // Loi 25 (ENF-05) : date de suppression des données personnelles
+  // US-18 (#98) : reçoit les communications des Amis du Rûcher; décoché dans « Mon compte » pour se
+  // désabonner sans annuler l'abonnement (Loi canadienne anti-pourriel)
+  recoitCommunications Boolean   @default(true)
+  creeLe               DateTime  @default(now())
+  modifieLe            DateTime  @updatedAt
 
   adresses   Adresse[]
   panier     Panier?

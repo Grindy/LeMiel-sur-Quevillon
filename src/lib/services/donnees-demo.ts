@@ -34,6 +34,7 @@ function utilisateur(
     role,
     stripeCustomerId: null,
     anonymiseLe: null,
+    recoitCommunications: true,
     creeLe: ilYA(60),
     modifieLe: ilYA(60),
   };
