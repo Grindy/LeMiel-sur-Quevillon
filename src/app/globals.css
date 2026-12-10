@@ -791,6 +791,12 @@ h2 {
   transform: scale(1.1);
 }
 
+.ajout-panier-aide {
+  margin: 0;
+  text-align: right;
+  font-style: italic;
+}
+
 .btn-ajout-panier:disabled {
   background-color: #a8a8a8;
   cursor: not-allowed;

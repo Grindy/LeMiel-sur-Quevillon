@@ -51,3 +51,14 @@ export function stockDisponiblePourClient(produit: ProduitStock, reserveParLeCli
   const stockPublie = produit.statut === "EN_STOCK" ? produit.quantiteDisponible : 0;
   return stockPublie + reserveParLeClient;
 }
+
+// Exemplaires que le client peut encore ajouter depuis le catalogue (#140) : son stock disponible
+// moins ce qu'il a déjà dans son panier. 0 → bouton « +🛒 » et sélecteur désactivés pour lui.
+// La vérification de ajouterAuPanier reste en place (deux onglets, stock changé entre-temps).
+export function quantiteRestanteAAjouter(
+  produit: ProduitStock,
+  dansLePanier: number,
+  reserveParLeClient = 0,
+): number {
+  return Math.max(0, stockDisponiblePourClient(produit, reserveParLeClient) - dansLePanier);
+}

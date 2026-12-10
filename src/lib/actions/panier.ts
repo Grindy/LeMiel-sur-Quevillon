@@ -89,6 +89,7 @@ export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Pr
       }),
     );
     revalidatePath("/panier");
+    revalidatePath("/produits"); // bouton « +🛒 » désactivé si le client a maintenant tout le stock (#140)
     return { ok: true, message: `${quantite} × « ${nom} » ajouté au panier.` };
   } catch (erreur) {
     if (erreur instanceof RefusPanier) return { ok: false, message: erreur.message };
@@ -133,7 +134,10 @@ export async function changerQuantite(produitId: string, quantite: number): Prom
       });
       return { ok: true, message: "La quantité est modifiée." };
     });
-    if (etat?.ok) revalidatePath("/panier");
+    if (etat?.ok) {
+      revalidatePath("/panier");
+      revalidatePath("/produits"); // le bouton « +🛒 » peut redevenir actif (#140)
+    }
     return etat;
   } catch (erreur) {
     console.error("Changement de quantité impossible :", erreur);
@@ -161,6 +165,7 @@ export async function retirerDuPanier(produitId: string): Promise<EtatAction> {
   }
 
   revalidatePath("/panier");
+  revalidatePath("/produits"); // le bouton « +🛒 » redevient actif (#140)
   return { ok: true, message: "Le produit est retiré du panier." };
 }
 

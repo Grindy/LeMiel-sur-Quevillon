@@ -4,6 +4,7 @@ import {
   MESSAGE_PRODUIT_INDISPONIBLE,
   MESSAGE_STOCK_DEPASSE,
   QUANTITE_MAX_LIGNE,
+  quantiteRestanteAAjouter,
   verifierQuantitePanier,
 } from "@/lib/panier";
 
@@ -76,5 +77,37 @@ describe("verifierQuantitePanier avec les exemplaires réservés par le client (
   it("brouillon : refusé même avec des exemplaires réservés", () => {
     const brouillon = { statut: "BROUILLON" as const, quantiteDisponible: 10 };
     expect(verifierQuantitePanier(brouillon, 1, 2)).toEqual({ succes: false, message: MESSAGE_PRODUIT_INDISPONIBLE });
+  });
+});
+
+describe("quantiteRestanteAAjouter (#140)", () => {
+  const enStock = (quantiteDisponible: number) => ({ statut: "EN_STOCK" as const, quantiteDisponible });
+
+  it("rien dans le panier : tout le stock", () => {
+    expect(quantiteRestanteAAjouter(enStock(5), 0)).toBe(5);
+  });
+
+  it("une partie dans le panier : le reste", () => {
+    expect(quantiteRestanteAAjouter(enStock(5), 2)).toBe(3);
+  });
+
+  it("le dernier exemplaire est déjà dans le panier : 0", () => {
+    expect(quantiteRestanteAAjouter(enStock(1), 1)).toBe(0);
+  });
+
+  it("plus dans le panier que le stock (stock baissé depuis) : 0, jamais négatif", () => {
+    expect(quantiteRestanteAAjouter(enStock(2), 4)).toBe(0);
+  });
+
+  it("épuisé ou brouillon : 0", () => {
+    expect(quantiteRestanteAAjouter({ statut: "EPUISE", quantiteDisponible: 0 }, 0)).toBe(0);
+    expect(quantiteRestanteAAjouter({ statut: "BROUILLON", quantiteDisponible: 4 }, 0)).toBe(0);
+  });
+
+  it("les exemplaires réservés par le client comptent dans son stock (#59)", () => {
+    // Il a réservé le dernier exemplaire (produit EPUISE) et l'a toujours dans son panier
+    expect(quantiteRestanteAAjouter({ statut: "EPUISE", quantiteDisponible: 0 }, 1, 1)).toBe(0);
+    // Il en a réservé 2, il en reste 3 en stock, et il en a 2 dans son panier
+    expect(quantiteRestanteAAjouter(enStock(3), 2, 2)).toBe(3);
   });
 });
