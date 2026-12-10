@@ -104,6 +104,8 @@ classDiagram
     -DateTime expireLe
     -DateTime? payeeLe
     -DateTime creeLe
+    -DateTime? recuEnvoyeLe
+    -DateTime? livraisonEnvoyeeLe
     +calculerTotaux() void
     +marquerPayee() void
     +annuler() void

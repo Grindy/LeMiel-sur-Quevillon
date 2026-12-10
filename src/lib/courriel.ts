@@ -12,6 +12,7 @@ import "server-only";
 // - COURRIEL_LIVRAISON  : adresse du bénévole livreur (#73).
 
 import { Resend } from "resend";
+import { cleIdempotenceContenu } from "@/lib/cle-idempotence";
 
 export const EXPEDITEUR_DEMO = "LeMiel-sur-Quévillon <onboarding@resend.dev>";
 
@@ -21,8 +22,9 @@ export type Courriel = {
   html: string;
   texte: string; // version texte, pour les lecteurs de courriel sans HTML et l'accessibilité
   repondreA?: string;
-  // Clé unique (ex. « recu-commande-<id> ») : Resend n'envoie qu'une fois le même courriel,
-  // même si un webhook est rejoué (#72, #74). Valide 24 h chez Resend.
+  // Clé unique (ex. « recu-<id> ») : Resend n'envoie qu'une fois le même courriel, même si un
+  // webhook est rejoué (#72, #74). Valide 24 h chez Resend. Une empreinte du contenu y est ajoutée
+  // (cleIdempotenceContenu, revue #158) : un courriel corrigé, renvoyé depuis /admin, a une autre clé.
   cleIdempotence?: string;
 };
 
@@ -44,16 +46,17 @@ export async function envoyerCourriel(courriel: Courriel): Promise<ResultatEnvoi
   }
 
   client ??= new Resend(cle);
+  const contenu = {
+    from: process.env.COURRIEL_EXPEDITEUR || EXPEDITEUR_DEMO,
+    to: courriel.a,
+    subject: courriel.sujet,
+    html: courriel.html,
+    text: courriel.texte,
+    replyTo: courriel.repondreA,
+  };
   const { data, error } = await client.emails.send(
-    {
-      from: process.env.COURRIEL_EXPEDITEUR || EXPEDITEUR_DEMO,
-      to: courriel.a,
-      subject: courriel.sujet,
-      html: courriel.html,
-      text: courriel.texte,
-      replyTo: courriel.repondreA,
-    },
-    courriel.cleIdempotence ? { idempotencyKey: courriel.cleIdempotence } : undefined,
+    contenu,
+    courriel.cleIdempotence ? { idempotencyKey: cleIdempotenceContenu(courriel.cleIdempotence, contenu) } : undefined,
   );
 
   if (error || !data) {
