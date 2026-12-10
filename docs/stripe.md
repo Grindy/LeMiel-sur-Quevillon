@@ -21,6 +21,7 @@ Puis remplacer chaque valeur d'exemple (`...`) par la vraie valeur, au fil des �
 | 1. Clé secrète de test | (tableau de bord de Stripe) | `STRIPE_SECRET_KEY` |
 | 2. Vérifier la clé | `npm run stripe:essai` | — |
 | 3. Prix de l'abonnement | `npm run stripe:prix-amis` | `STRIPE_PRICE_AMIS` |
+| 3b. Taxes de l'abonnement | `npm run stripe:taxes` | `STRIPE_TAXE_TPS`, `STRIPE_TAXE_TVQ` |
 | 4. Portail client | `npm run stripe:portail` | `STRIPE_PORTAIL_CONFIG` |
 | 5. Webhooks en local | `npm run stripe:ecouter` | `STRIPE_WEBHOOK_SECRET` |
 | 6. Relances des paiements refusés | (tableau de bord seulement) | — |
@@ -59,6 +60,21 @@ STRIPE_PRICE_AMIS=price_...
 ```
 
 Relancer le script affiche « Le prix existe déjà » avec le même identifiant (le prix est retrouvé par sa `lookup_key`).
+
+## 3b. Taxes de l'abonnement (#78)
+
+```bash
+npm run stripe:taxes
+```
+
+Crée les taux de taxes **TPS 5 %** et **TVQ 9,975 %** (exclusifs : ajoutés aux 3,00 $). Copier les deux lignes affichées dans `.env` :
+
+```
+STRIPE_TAXE_TPS=txr_...
+STRIPE_TAXE_TVQ=txr_...
+```
+
+En mode abonnement, Stripe n'accepte pas de lignes de taxes séparées comme pour une commande : les taxes sont des objets *Tax rate*, ajoutés à la session seulement quand le seuil de 30 000 $ de RM-17 est dépassé. Sous le seuil, ces variables ne servent pas; au-dessus, l'abonnement est refusé si elles manquent. Les taux sont fixés à la création de l'abonnement (les renouvellements ne recalculent pas le seuil). Relancer le script affiche « Le taux … existe déjà » (retrouvés par leur métadonnée `cle`).
 
 ## 4. Portail client (#80)
 
@@ -139,6 +155,8 @@ Sur la page de paiement de Stripe, utiliser une date d'expiration future, n'impo
 Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur « Payer ma commande ». La page de Stripe doit afficher le même total que le récapitulatif. Retour sur `/panier?paiement=succes` (payé) ou `/panier?paiement=abandon` (flèche de retour de Stripe).
 
 Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'année. Pour les voir, mettre `SEUIL_TAXES_CENTS=0` dans `.env` (et l'enlever après le test), avec un produit taxable dans le panier : TPS et TVQ apparaissent dans le récapitulatif et en lignes séparées chez Stripe.
+
+Abonnement (#78) : se connecter avec un compte qui n'est pas abonné, aller sur `/amis-du-rucher` et cliquer sur « Je m'abonne! ». La page de Stripe affiche 3,00 $ par mois (3,45 $ avec `SEUIL_TAXES_CENTS=0` : TPS 0,15 $ et TVQ 0,30 $). Retour sur `/amis-du-rucher?abonnement=succes` ou `?abonnement=abandon`. Tant que #79 n'est pas fait, l'abonnement n'est pas enregistré dans la BD, mais un 2e clic sur « Je m'abonne! » est refusé (abonnement vérifié chez Stripe).
 
 ## Déploiement et mode réel
 

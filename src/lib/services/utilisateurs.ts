@@ -8,6 +8,7 @@ import "server-only";
 import { Prisma, type Utilisateur } from "@prisma/client";
 import { donneesAnonymisees } from "@/lib/anonymisation";
 import { prisma } from "@/lib/prisma";
+import { supprimerClientStripe } from "@/lib/services/client-stripe";
 import { libererReservation } from "@/lib/services/reservation";
 
 export type DonneesClerk = {
@@ -61,11 +62,11 @@ export async function synchroniserUtilisateur(donnees: DonneesClerk): Promise<Ut
 // peuvent arriver en même temps. Le marquage se fait en premier, sous condition (anonymiseLe null),
 // donc un seul des deux fait le travail. Renvoie false si la fiche n'existe pas ou était déjà anonymisée.
 export async function anonymiserUtilisateur(cle: { id: string } | { clerkId: string }): Promise<boolean> {
-  const fiche = await prisma.utilisateur.findUnique({ where: cle, select: { id: true } });
+  const fiche = await prisma.utilisateur.findUnique({ where: cle, select: { id: true, stripeCustomerId: true } });
   if (!fiche) return false;
   const utilisateurId = fiche.id;
 
-  return prisma.$transaction(async (tx) => {
+  const anonymise = await prisma.$transaction(async (tx) => {
     const { count } = await tx.utilisateur.updateMany({
       where: { id: utilisateurId, anonymiseLe: null },
       data: donneesAnonymisees(utilisateurId),
@@ -82,4 +83,8 @@ export async function anonymiserUtilisateur(cle: { id: string } | { clerkId: str
     await tx.panier.deleteMany({ where: { utilisateurId } }); // ses lignes suivent (onDelete: Cascade)
     return true;
   });
+  // Après la transaction (appel réseau) : le client Stripe garde sinon le nom et le courriel réels
+  // (ENF-05, Loi 25, revue #153). Un échec est journalisé; la fiche est déjà anonymisée.
+  if (anonymise) await supprimerClientStripe(fiche.stripeCustomerId);
+  return anonymise;
 }

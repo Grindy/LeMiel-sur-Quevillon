@@ -16,6 +16,7 @@ export function donneesAnonymisees(utilisateurId: string, maintenant: Date = new
     courriel: `supprime-${utilisateurId}@anonyme.invalid`,
     telephone: null,
     clerkId: null, // le compte Clerk est supprimé; la fiche ne peut plus être reliée à une connexion
+    stripeCustomerId: null, // le client Stripe est supprimé aussi (supprimerClientStripe)
     anonymiseLe: maintenant,
   };
 }
