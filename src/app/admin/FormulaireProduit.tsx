@@ -1,9 +1,21 @@
 "use client";
 
 import type { Produit } from "@prisma/client";
+import type { ChangeEvent } from "react";
 import { creerProduit, modifierProduit } from "@/lib/actions/admin";
-import { ANNEE_MINIMALE, TYPES_IMAGE } from "@/lib/produit";
+import { ANNEE_MINIMALE, TYPES_IMAGE, validerImage } from "@/lib/produit";
 import Formulaire from "../components/Formulaire";
+
+// Vérifie la photo dès qu'elle est choisie, avec la même règle que le serveur (validerImage). Une
+// photo trop lourde n'atteint jamais la server action : Next refuse les envois de plus de 5 Mo
+// (bodySizeLimit, next.config.ts) et Vercel ceux de plus de 4,5 Mo, avant que l'action puisse
+// répondre. Un champ invalide (setCustomValidity) bloque l'envoi du formulaire.
+function verifierPhoto(evenement: ChangeEvent<HTMLInputElement>) {
+  const champ = evenement.currentTarget;
+  const resultat = validerImage(champ.files?.[0]);
+  champ.setCustomValidity(resultat.succes ? "" : resultat.erreur);
+  if (!resultat.succes) champ.reportValidity();
+}
 
 const saisons = [
   { valeur: "PRINTEMPS", libelle: "Printemps" },
@@ -80,7 +92,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
       </label>
       <label className="champ champ-image">
         Image
-        <input name="image" type="file" accept={TYPES_IMAGE.join(",")} />
+        <input name="image" type="file" accept={TYPES_IMAGE.join(",")} onChange={verifierPhoto} />
       </label>
 
       <label className="case">
