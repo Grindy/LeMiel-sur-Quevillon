@@ -13,7 +13,7 @@ export type SessionTerminee = {
 
 export type AnalysePaiement =
   | { type: "payee"; commandeId: string; sessionId: string; paymentIntentId: string | null }
-  // Session d'abonnement : traitée par #79
+  // Session d'abonnement : traitée par traiterSessionAbonnement (src/lib/webhooks-stripe.ts, #79)
   | { type: "abonnement" }
   // Paiement pas encore reçu (moyen de paiement différé) : rien à faire, la carte est toujours « paid »
   | { type: "non-payee" }

@@ -57,7 +57,7 @@ export type CourrielRecu = { sujet: string; html: string; texte: string };
 
 // Couleurs de la marque (globals.css). « bruleTexte » est une version foncée de « brule » (#e57f2e) :
 // l'orange de la marque n'a qu'un contraste de 2,8:1 sur blanc, sous le minimum de 4,5:1 (ENF-08).
-const COULEURS = { miel: "#fddd4a", ambre: "#f9ae18", bruleTexte: "#a8541a", encre: "#111111", gris: "#f4f4f4" };
+export const COULEURS = { miel: "#fddd4a", ambre: "#f9ae18", bruleTexte: "#a8541a", encre: "#111111", gris: "#f4f4f4" };
 
 // Dates à l'heure du Québec, peu importe le fuseau du serveur (Vercel est en UTC)
 const formateurDate = new Intl.DateTimeFormat("fr-CA", {
