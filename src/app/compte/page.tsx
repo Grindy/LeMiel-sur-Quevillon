@@ -132,7 +132,7 @@ export default async function Compte() {
         {/* Suppression des données personnelles (US-28, Loi 25) : avertissement et confirmation (#97) */}
         <section className="accueil-section">
           <h2 className="accueil-titre">Vos données personnelles</h2>
-          <SupprimerCompte />
+          <SupprimerCompte abonne={estAbonne} />
         </section>
 
         {/* Ferme la session Clerk et revient à l'accueil */}

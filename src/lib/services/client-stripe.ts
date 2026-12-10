@@ -107,3 +107,25 @@ export async function supprimerClientStripe(stripeCustomerId: string | null): Pr
     }
   }
 }
+
+// Statuts Stripe d'un abonnement encore ouvert : il serait facturé (ou pourrait encore être payé,
+// pour « incomplete »). « canceled » et « incomplete_expired » sont déjà fermés.
+const STATUTS_FERMES = new Set(["canceled", "incomplete_expired"]);
+
+// Annule immédiatement, sans remboursement, les abonnements encore ouverts du client chez Stripe
+// (US-28, critère 3, #96) : la personne qui supprime son compte n'est plus facturée. Pas de prorata
+// ni de facture finale : la période en cours reste payée, sans remboursement. Renvoie le nombre
+// d'abonnements annulés. Lance une erreur si Stripe ne répond pas : l'appelant ne supprime alors
+// rien (sinon le compte serait supprimé et l'abonnement encore facturé).
+export async function annulerAbonnementsStripe(
+  utilisateur: Pick<Utilisateur, "id" | "stripeCustomerId">,
+): Promise<number> {
+  const clientStripeId = await clientStripeExistant(utilisateur);
+  if (!clientStripeId) return 0;
+  const abonnements = await stripe().subscriptions.list({ customer: clientStripeId, status: "all", limit: 20 });
+  const ouverts = abonnements.data.filter((a) => !STATUTS_FERMES.has(a.status));
+  for (const abonnement of ouverts) {
+    await stripe().subscriptions.cancel(abonnement.id, { prorate: false, invoice_now: false });
+  }
+  return ouverts.length;
+}

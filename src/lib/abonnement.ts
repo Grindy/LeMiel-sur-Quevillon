@@ -24,14 +24,3 @@ export function estAmiDuRucher(
       return false;
   }
 }
-
-// Abonnement que Stripe facturera encore (US-28) : ACTIF, EN_RETARD ou IMPAYE (Stripe garde ces
-// abonnements ouverts), sauf s'il est déjà annulé pour la fin de la période payée (RM-09).
-// Différent de estAmiDuRucher() : un abonnement EN_RETARD après la grâce n'est plus valide pour
-// l'accès, mais il n'est pas annulé chez Stripe.
-export function abonnementEncoreFacture(
-  abonnement: Pick<Abonnement, "statut" | "annuleFinPeriode"> | null | undefined,
-): boolean {
-  if (!abonnement || abonnement.annuleFinPeriode) return false;
-  return abonnement.statut === "ACTIF" || abonnement.statut === "EN_RETARD" || abonnement.statut === "IMPAYE";
-}
