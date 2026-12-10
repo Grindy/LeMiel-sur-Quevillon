@@ -4,15 +4,19 @@ import "server-only";
 // bénévole livreur (US-07, #73). Appelé par le webhook (ctx.apres, après la réponse à Stripe) et par
 // « Renvoyer » dans /admin. Chaque courriel est noté dans la commande (recuEnvoyeLe,
 // livraisonEnvoyeeLe) seulement s'il est parti : un échec reste visible dans /admin et peut être
-// repris. Les clés d'idempotence de Resend (24 h) empêchent un doublon si deux envois se croisent.
+// repris. Les clés d'idempotence de Resend (24 h, avec une empreinte du contenu : voir
+// src/lib/cle-idempotence.ts) empêchent un doublon si deux envois identiques se croisent.
 
 import { courrielLivraison, envoyerCourriel } from "@/lib/courriel";
 import { genererRecu } from "@/lib/courriels/recu";
 import { prisma } from "@/lib/prisma";
+import { stripe } from "@/lib/stripe";
 import { payeeAvantReprise, type EtatCourriel, type ResultatCourriels } from "@/lib/reprise-courriels";
 
 // Envoie les courriels pas encore envoyés d'une commande PAYEE. courrielSecours : courriel saisi dans
-// Stripe Checkout, utilisé si le compte a été supprimé (US-28) avant l'envoi. Ne lance pas d'erreur :
+// Stripe Checkout, utilisé si le compte a été supprimé (US-28) avant l'envoi. Absent (« Renvoyer »
+// dans /admin), il est relu chez Stripe avec la session de la commande (revue #158) : sinon la copie
+// au livreur n'aurait aucun moyen de joindre le client. Ne lance pas d'erreur :
 // chaque échec est journalisé et renvoyé dans le résultat. null si la commande n'est pas PAYEE.
 export async function envoyerCourrielsCommande(
   commandeId: string,
@@ -29,7 +33,9 @@ export async function envoyerCourrielsCommande(
   if (!commande || commande.statut !== "PAYEE") return null;
 
   // Compte supprimé : le courriel de la fiche est la valeur neutre (revue #152)
-  const courrielClient = commande.utilisateur.anonymiseLe ? (courrielSecours ?? null) : commande.utilisateur.courriel;
+  const courrielClient = commande.utilisateur.anonymiseLe
+    ? (courrielSecours ?? (await courrielCheckout(commande.stripeCheckoutSessionId)))
+    : commande.utilisateur.courriel;
   const client = { prenom: commande.utilisateur.prenom, courriel: courrielClient ?? "inconnu" };
   const codePromo = commande.codePromo?.code;
 
@@ -58,6 +64,19 @@ export async function envoyerCourrielsCommande(
         }),
   ]);
   return { recu, livraison };
+}
+
+// Courriel saisi par le client dans Stripe Checkout, ou null (session absente, illisible ou d'un
+// autre compte Stripe). Ne lance pas d'erreur : le renvoi continue sans ce courriel.
+async function courrielCheckout(sessionId: string | null): Promise<string | null> {
+  if (!sessionId) return null;
+  try {
+    const session = await stripe().checkout.sessions.retrieve(sessionId);
+    return session.customer_details?.email ?? null;
+  } catch (erreur) {
+    console.error(`Courriel de la session Stripe ${sessionId} illisible :`, erreur);
+    return null;
+  }
 }
 
 async function tenter(description: string, envoi: () => Promise<void>): Promise<EtatCourriel> {
