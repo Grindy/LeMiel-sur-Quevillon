@@ -7,6 +7,7 @@
 // Loi canadienne anti-pourriel : un Ami peut refuser les communications dans « Mon compte »
 // (Utilisateur.recoitCommunications) sans annuler son abonnement; chaque courriel y mène.
 
+import { createHash } from "node:crypto";
 import type { Abonnement, CodePromo, Utilisateur } from "@prisma/client";
 import { estAmiDuRucher } from "./abonnement";
 
@@ -20,8 +21,30 @@ export const MESSAGE_AUCUN_DESTINATAIRE = "Aucun Ami du Rûcher ne peut recevoir
 export const MESSAGE_CONFIRMATION_REQUISE = "Confirmez l'envoi à la liste des Amis du Rûcher.";
 export const MESSAGE_CODE_INDISPONIBLE =
   "Ce code promo ne peut plus être proposé (expiré, épuisé, désactivé ou ouvert à tous) : choisissez-en un autre.";
+export const MESSAGE_DEJA_ENVOYEE =
+  "Cette communication a déjà été envoyée à tous les Amis du Rûcher. Pour un rappel, modifiez le sujet (ex. « Rappel : … »).";
 
 export type DonneesCommunication = { sujet: string; message: string; codePromoId: string | null };
+
+// ─── Un même contenu n'est envoyé qu'une fois à chaque Ami (#168) ───────────
+
+// Empreinte du contenu (SHA-256) : même sujet, même message et même code promo = même communication.
+// Calculée sur les données validées (espaces et retours de ligne déjà normalisés par
+// validerCommunication) : un espace de plus à la fin du sujet ne crée pas une autre communication.
+export function empreinteCommunication({ sujet, message, codePromoId }: DonneesCommunication): string {
+  return createHash("sha256").update(JSON.stringify([sujet, message, codePromoId])).digest("hex");
+}
+
+// Destinataires qui n'ont pas encore reçu ce contenu, dans le même ordre. dejaServis : id des
+// utilisateurs notés dans EnvoiCommunication pour cette empreinte. Ne dépend pas de la position dans
+// la liste : un Ami ajouté ou retiré entre deux essais ne fait renvoyer la communication à personne.
+export function destinatairesRestants<T extends { id: string }>(
+  destinataires: readonly T[],
+  dejaServis: Iterable<string>,
+): T[] {
+  const servis = new Set(dejaServis);
+  return destinataires.filter((destinataire) => !servis.has(destinataire.id));
+}
 
 export type ResultatValidationCommunication =
   | { ok: true; donnees: DonneesCommunication }
@@ -87,19 +110,37 @@ export function enPaquets<T>(elements: readonly T[], taille: number = TAILLE_PAQ
   return paquets;
 }
 
+// Positions, dans la liste complète, des courriels acceptés d'un paquet (#168). debut : position du
+// 1er courriel du paquet; refuses : positions DANS LE PAQUET des courriels refusés par Resend.
+export function positionsAcceptees(debut: number, taillePaquet: number, refuses: Iterable<number>): number[] {
+  const refusesDuPaquet = new Set(refuses);
+  const positions: number[] = [];
+  for (let index = 0; index < taillePaquet; index++) {
+    if (!refusesDuPaquet.has(index)) positions.push(debut + index);
+  }
+  return positions;
+}
+
 // Adresse refusée par Resend pendant un envoi groupé, avec sa raison
 export type CourrielRefuse = { courriel: string; raison: string };
 
 // Nombre d'adresses refusées détaillées dans le message de /admin (les autres sont comptées)
 export const REFUS_AFFICHES = 5;
 
-export function messageEnvoi(envoyes: number, refuses: readonly CourrielRefuse[] = []): string {
-  const debut =
+// dejaRecus : Amis qui avaient déjà reçu ce contenu à un envoi précédent (#168), non servis de nouveau
+export function messageEnvoi(envoyes: number, refuses: readonly CourrielRefuse[] = [], dejaRecus: number = 0): string {
+  const envoi =
     envoyes === 0
       ? "Aucun courriel n'a été envoyé."
       : envoyes === 1
         ? "Communication envoyée à 1 Ami du Rûcher."
         : `Communication envoyée à ${envoyes} Amis du Rûcher.`;
+  const debut =
+    dejaRecus === 0
+      ? envoi
+      : dejaRecus === 1
+        ? `${envoi} 1 Ami l'avait déjà reçue : elle ne lui a pas été renvoyée.`
+        : `${envoi} ${dejaRecus} Amis l'avaient déjà reçue : elle ne leur a pas été renvoyée.`;
   if (refuses.length === 0) return debut;
 
   const details = refuses
