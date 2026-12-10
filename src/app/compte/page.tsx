@@ -6,6 +6,7 @@ import Banniere from "../components/Banniere";
 import BoutonPortail from "../components/BoutonPortail";
 import GestionAdresses from "./GestionAdresses";
 import InfosPersonnelles from "./InfosPersonnelles";
+import PreferenceCommunications from "./PreferenceCommunications";
 import SupprimerCompte from "./SupprimerCompte";
 import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
@@ -136,6 +137,14 @@ export default async function Compte() {
             )}
           </div>
         </section>
+
+        {/* Communications des Amis du Rûcher (US-18, #98) : lien au bas de chaque courriel */}
+        {(estAbonne || abonnementAGerer) && (
+          <section className="accueil-section" id="communications">
+            <h2 className="accueil-titre">Communications des Amis du Rûcher</h2>
+            <PreferenceCommunications recoit={utilisateur.recoitCommunications} />
+          </section>
+        )}
 
         {/* Suppression des données personnelles (US-28, Loi 25) : avertissement et confirmation (#97) */}
         <section className="accueil-section">

@@ -20,20 +20,14 @@ export type ContenuCourriel = {
   replyTo?: string;
 };
 
-// « recu-<id> » → « recu-<id>-<16 caractères hexadécimaux> » (Resend : 256 caractères au plus)
-export function cleIdempotenceContenu(cle: string, contenu: ContenuCourriel): string {
-  const empreinte = createHash("sha256")
-    .update(
-      JSON.stringify([
-        contenu.from,
-        [contenu.to].flat(),
-        contenu.subject,
-        contenu.html,
-        contenu.text,
-        contenu.replyTo ?? null,
-      ]),
-    )
-    .digest("hex")
-    .slice(0, 16);
+// « recu-<id> » → « recu-<id>-<16 caractères hexadécimaux> » (Resend : 256 caractères au plus).
+// Un tableau (paquet d'un envoi groupé, US-18) donne l'empreinte de tous ses courriels, dans l'ordre.
+export function cleIdempotenceContenu(cle: string, contenu: ContenuCourriel | ContenuCourriel[]): string {
+  const donnees = Array.isArray(contenu) ? JSON.stringify(contenu.map(champs)) : JSON.stringify(champs(contenu));
+  const empreinte = createHash("sha256").update(donnees).digest("hex").slice(0, 16);
   return `${cle}-${empreinte}`;
+}
+
+function champs(contenu: ContenuCourriel) {
+  return [contenu.from, [contenu.to].flat(), contenu.subject, contenu.html, contenu.text, contenu.replyTo ?? null];
 }

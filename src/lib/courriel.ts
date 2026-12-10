@@ -13,6 +13,7 @@ import "server-only";
 
 import { Resend } from "resend";
 import { cleIdempotenceContenu } from "@/lib/cle-idempotence";
+import { enPaquets, type CourrielRefuse } from "@/lib/communication";
 
 export const EXPEDITEUR_DEMO = "LeMiel-sur-Quévillon <onboarding@resend.dev>";
 
@@ -63,6 +64,62 @@ export async function envoyerCourriel(courriel: Courriel): Promise<ResultatEnvoi
     throw new Error(`Échec de l'envoi du courriel « ${courriel.sujet} » : ${error?.message ?? "réponse vide"}`);
   }
   return { mode: "envoye", id: data.id };
+}
+
+// Envoi groupé (communications aux Amis du Rûcher, US-18, #98) : un courriel par destinataire (aucun
+// Ami ne voit l'adresse des autres), par paquets de 100 avec l'API batch de Resend. Chaque paquet a
+// sa clé d'idempotence, complétée par l'empreinte de son contenu : un double clic ou un nouvel essai
+// dans les 24 h n'envoie pas une 2e fois un paquet déjà parti.
+// Mode « permissif » de Resend : une adresse refusée (domaine de démonstration comme exemple.com,
+// adresse invalide, ou toute adresse autre que celle du propriétaire du compte Resend tant que le
+// domaine n'est pas vérifié) n'empêche pas l'envoi aux autres; elle est renvoyée dans `refuses`.
+// Si un paquet entier échoue (clé d'API, réseau), les suivants ne partent pas et l'erreur indique
+// combien de courriels sont déjà partis.
+export type ResultatEnvoiGroupe = { envoyes: number; refuses: CourrielRefuse[] };
+
+export async function envoyerCourrielsGroupes(courriels: Courriel[], cle: string): Promise<ResultatEnvoiGroupe> {
+  const cleApi = process.env.RESEND_API_KEY;
+  if (!cleApi) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY est manquante : impossible d'envoyer des courriels en production.");
+    }
+    for (const courriel of courriels) {
+      console.info(
+        `[courriel non envoyé : RESEND_API_KEY absente]\nÀ : ${[courriel.a].flat().join(", ")}\nSujet : ${courriel.sujet}\n\n${courriel.texte}`,
+      );
+    }
+    return { envoyes: courriels.length, refuses: [] };
+  }
+
+  client ??= new Resend(cleApi);
+  const expediteur = process.env.COURRIEL_EXPEDITEUR || EXPEDITEUR_DEMO;
+  let envoyes = 0;
+  const refuses: CourrielRefuse[] = [];
+  for (const [i, paquet] of enPaquets(courriels).entries()) {
+    const contenu = paquet.map((courriel) => ({
+      from: expediteur,
+      to: courriel.a,
+      subject: courriel.sujet,
+      html: courriel.html,
+      text: courriel.texte,
+      replyTo: courriel.repondreA,
+    }));
+    const { data, error } = await client.batch.send(contenu, {
+      idempotencyKey: cleIdempotenceContenu(`${cle}-${i}`, contenu),
+      batchValidation: "permissive",
+    });
+    if (error || !data) {
+      throw new Error(
+        `Échec de l'envoi groupé après ${envoyes} courriel(s) sur ${courriels.length} : ${error?.message ?? "réponse vide"}`,
+      );
+    }
+    for (const { index, message } of data.errors ?? []) {
+      refuses.push({ courriel: [paquet[index]?.a ?? "?"].flat().join(", "), raison: message });
+    }
+    envoyes += data.data.length;
+  }
+  if (refuses.length > 0) console.warn("Envoi groupé : adresses refusées par Resend :", refuses);
+  return { envoyes, refuses };
 }
 
 // Adresse du bénévole livreur (US-07, #73)

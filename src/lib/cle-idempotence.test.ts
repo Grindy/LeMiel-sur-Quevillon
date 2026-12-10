@@ -37,3 +37,23 @@ describe("cleIdempotenceContenu (revue #158)", () => {
     expect(cleIdempotenceContenu("livraison-c2", contenu)).not.toBe(cleIdempotenceContenu("livraison-c1", contenu));
   });
 });
+
+describe("cleIdempotenceContenu : paquet d'un envoi groupé (US-18)", () => {
+  const courriel = (to: string) => ({ from: "a@exemple.com", to, subject: "Sujet", html: "<p>x</p>", text: "x" });
+
+  it("même paquet → même clé; un courriel différent ou un autre ordre → autre clé", () => {
+    const paquet = [courriel("un@exemple.com"), courriel("deux@exemple.com")];
+    expect(cleIdempotenceContenu("communication-0", paquet)).toBe(cleIdempotenceContenu("communication-0", [...paquet]));
+    expect(cleIdempotenceContenu("communication-0", paquet)).not.toBe(
+      cleIdempotenceContenu("communication-0", [courriel("un@exemple.com"), courriel("trois@exemple.com")]),
+    );
+    expect(cleIdempotenceContenu("communication-0", paquet)).not.toBe(
+      cleIdempotenceContenu("communication-0", [...paquet].reverse()),
+    );
+  });
+
+  it("un paquet d'un seul courriel n'a pas la clé de ce courriel envoyé seul", () => {
+    const seul = courriel("un@exemple.com");
+    expect(cleIdempotenceContenu("c", [seul])).not.toBe(cleIdempotenceContenu("c", seul));
+  });
+});

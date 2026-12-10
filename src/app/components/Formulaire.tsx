@@ -13,6 +13,11 @@ type FormulaireProps = {
   className?: string;
   // Précision ajoutée au message d'échec d'envoi (ex. taille de la photo dans FormulaireProduit)
   aideEchec?: string;
+  // Garde la saisie même après une réussite (ex. communication aux Amis : l'essai envoyé à
+  // l'administrateur est suivi de l'envoi du même texte à la liste, US-18)
+  garderSaisie?: boolean;
+  // Appelée avec chaque réponse de l'action (ex. refermer une confirmation après l'envoi, US-18)
+  onResultat?: (etat: NonNullable<EtatAction>) => void;
   children: ReactNode;
 };
 
@@ -29,7 +34,14 @@ const MESSAGE_ECHEC_ENVOI =
 // saisie serait perdue. On envoie donc le formulaire nous-mêmes (onSubmit) et on ne le vide qu'après
 // une réussite. L'attribut action garde la server action elle-même, pour l'envoi avant le chargement
 // du JavaScript (React ne peut pas envoyer une fonction du navigateur sans JavaScript).
-export default function Formulaire({ action, className, aideEchec, children }: FormulaireProps) {
+export default function Formulaire({
+  action,
+  className,
+  aideEchec,
+  garderSaisie = false,
+  onResultat,
+  children,
+}: FormulaireProps) {
   const [etatSansJs, actionSansJs] = useActionState(action, null);
   // Vrai dès le premier envoi par JavaScript : son état remplace alors celui de l'envoi sans
   // JavaScript, même s'il vaut null (un seul message affiché, celui du dernier envoi, revue #155)
@@ -59,8 +71,16 @@ export default function Formulaire({ action, className, aideEchec, children }: F
   // Après une réussite : les champs reprennent leurs valeurs par défaut (formulaire de création vide,
   // formulaire de modification avec les valeurs enregistrées)
   useEffect(() => {
-    if (etat?.ok) formulaire.current?.reset();
-  }, [etat]);
+    if (etat?.ok && !garderSaisie) formulaire.current?.reset();
+  }, [etat, garderSaisie]);
+
+  // Seulement quand la réponse change (pas quand le parent passe une nouvelle fonction)
+  const dernierEtat = useRef<EtatAction>(null);
+  useEffect(() => {
+    if (!etat || etat === dernierEtat.current) return;
+    dernierEtat.current = etat;
+    onResultat?.(etat);
+  }, [etat, onResultat]);
 
   return (
     <>

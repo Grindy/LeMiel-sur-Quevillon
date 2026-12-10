@@ -572,7 +572,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 
 | Classe | Attributs |
 |---|---|
-| Utilisateur | `id`, `clerkId?` (unique), `prenom`, `nom`, `courriel` (unique), `telephone?`, `role: Role`, `stripeCustomerId?` (unique), `anonymiseLe?`, `creeLe`, `modifieLe` |
+| Utilisateur | `id`, `clerkId?` (unique), `prenom`, `nom`, `courriel` (unique), `telephone?`, `role: Role`, `stripeCustomerId?` (unique), `anonymiseLe?`, `recoitCommunications` (vrai par défaut, US-18), `creeLe`, `modifieLe` |
 | Adresse | `id`, `utilisateurId`, `prenom`, `nom` (destinataire), `telephone?`, `ligne1`, `ligne2?`, `ville`, `province` (« QC »), `codePostal` (normalisé « J0Y 1X0 »), `parDefaut`, `creeLe` |
 | Panier | `id`, `utilisateurId` (unique), `codePromoId?`, `jetonInviteFusionne?` (jeton du dernier panier d'invité fusionné, #120), `creeLe`, `modifieLe` |
 | ProduitPanier | `panierId` + `produitId` (clé composée), `quantite`, `ajouteLe` |

@@ -1,0 +1,109 @@
+"use server";
+
+// Communications aux Amis du Rûcher (US-18, #98).
+// - envoyerCommunication : formulaire de /admin. Bouton « M'envoyer un essai » (mode=essai) : le
+//   courriel part seulement à l'administrateur connecté. Bouton « Confirmer l'envoi » (mode=envoi,
+//   après la confirmation du formulaire) : un courriel à chaque Ami du Rûcher valide qui accepte
+//   les communications (envoi groupé de Resend, idempotent pendant 24 h).
+// - modifierPreferenceCommunications : case « Recevoir les communications » de /compte (Loi
+//   canadienne anti-pourriel : se désabonner sans annuler son abonnement).
+
+import { revalidatePath } from "next/cache";
+import {
+  MESSAGE_AUCUN_DESTINATAIRE,
+  MESSAGE_CODE_INDISPONIBLE,
+  MESSAGE_CONFIRMATION_REQUISE,
+  estCodeProposable,
+  messageEnvoi,
+  validerCommunication,
+} from "@/lib/communication";
+import { envoyerCourriel, envoyerCourrielsGroupes, type Courriel } from "@/lib/courriel";
+import { genererCommunication, type CodeAnnonce, type ContenuCommunication } from "@/lib/courriels/communication";
+import { origineDuSite } from "@/lib/origine";
+import { prisma } from "@/lib/prisma";
+import { listerDestinataires } from "@/lib/services/communications";
+import { exigerAdministrateur, obtenirSession } from "@/lib/session";
+import type { EtatAction } from "./etat";
+
+export async function envoyerCommunication(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const session = await exigerAdministrateur();
+  const mode = formData.get("mode");
+  if (mode !== "essai" && mode !== "envoi") return { ok: false, message: "Action inconnue." };
+  if (mode === "envoi" && formData.get("confirmation") !== "oui") {
+    return { ok: false, message: MESSAGE_CONFIRMATION_REQUISE };
+  }
+
+  const validation = validerCommunication({
+    sujet: formData.get("sujet"),
+    message: formData.get("message"),
+    codePromoId: formData.get("codePromoId"),
+  });
+  if (!validation.ok) return validation;
+  const { sujet, message, codePromoId } = validation.donnees;
+
+  try {
+    const maintenant = new Date();
+    let code: CodeAnnonce | null = null;
+    if (codePromoId) {
+      // Relu au moment de l'envoi : il a pu expirer, être épuisé ou désactivé depuis l'affichage
+      const trouve = await prisma.codePromo.findUnique({ where: { id: codePromoId } });
+      if (!trouve || !estCodeProposable(trouve, maintenant)) return { ok: false, message: MESSAGE_CODE_INDISPONIBLE };
+      code = { code: trouve.code, pourcentage: trouve.pourcentage, expireLe: trouve.expireLe };
+    }
+
+    const contenu: ContenuCommunication = { sujet, message, code };
+    const urlPreferences = `${await origineDuSite()}/compte#communications`;
+    const courrielPour = (destinataire: { prenom: string; courriel: string }): Courriel => {
+      const { html, texte } = genererCommunication(contenu, destinataire, urlPreferences);
+      return { a: destinataire.courriel, sujet, html, texte };
+    };
+
+    if (mode === "essai") {
+      const { prenom, courriel } = session.utilisateur;
+      await envoyerCourriel({ ...courrielPour({ prenom, courriel }), sujet: `[Essai] ${sujet}` });
+      return { ok: true, message: `Essai envoyé à ${courriel}. Le formulaire est gardé pour l'envoi aux Amis.` };
+    }
+
+    const destinataires = await listerDestinataires(maintenant);
+    if (destinataires.length === 0) return { ok: false, message: MESSAGE_AUCUN_DESTINATAIRE };
+    const { envoyes, refuses } = await envoyerCourrielsGroupes(destinataires.map(courrielPour), "communication-amis");
+    // Réussite si au moins un Ami l'a reçue; les adresses refusées sont détaillées dans le message
+    return { ok: envoyes > 0, message: messageEnvoi(envoyes, refuses) };
+  } catch (erreur) {
+    console.error("Envoi d'une communication aux Amis du Rûcher impossible :", erreur);
+    // Raison donnée par Resend (ex. domaine non vérifié : seule l'adresse du propriétaire du compte
+    // Resend peut recevoir des courriels), utile à l'administrateur
+    const detail = erreur instanceof Error && erreur.message.startsWith("Échec de l'envoi") ? ` ${erreur.message}` : "";
+    return {
+      ok: false,
+      message:
+        mode === "essai"
+          ? `L'essai n'a pas pu être envoyé.${detail}`
+          : `La communication n'a pas pu être envoyée.${detail} Après correction, renvoyez le même contenu : les courriels déjà partis ne seront pas renvoyés pendant 24 h.`,
+    };
+  }
+}
+
+export async function modifierPreferenceCommunications(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const session = await obtenirSession();
+  if (!session) return { ok: false, message: "Connectez-vous pour modifier vos préférences." };
+  const recoit = formData.get("recoitCommunications") === "on";
+
+  try {
+    await prisma.utilisateur.update({
+      where: { id: session.utilisateur.id },
+      data: { recoitCommunications: recoit },
+    });
+  } catch (erreur) {
+    console.error("Préférence de communications non enregistrée :", erreur);
+    return { ok: false, message: "Votre préférence n'a pas pu être enregistrée. Veuillez réessayer." };
+  }
+
+  revalidatePath("/compte");
+  return {
+    ok: true,
+    message: recoit
+      ? "Vous recevrez les communications et les offres des Amis du Rûcher."
+      : "Vous ne recevrez plus les communications des Amis du Rûcher. Votre abonnement n'est pas modifié.",
+  };
+}
