@@ -9,6 +9,7 @@ import type Stripe from "stripe";
 import {
   abonnementDeFacture,
   decisionEnregistrement,
+  graceAFixer,
   donneesAbonnement,
   recuAbonnement,
   type DonneesAbonnement,
@@ -157,21 +158,25 @@ async function synchroniserAbonnement(
   await tx.$queryRaw`SELECT id FROM "Utilisateur" WHERE id = ${utilisateur.id} FOR UPDATE`;
   const existant = await tx.abonnement.findUnique({
     where: { utilisateurId: utilisateur.id },
-    select: { stripeSubscriptionId: true },
+    select: { stripeSubscriptionId: true, graceJusquA: true },
   });
   if (decisionEnregistrement(existant, donnees) === "ignorer") {
     console.warn(
-      `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) ignoré, l'utilisateur ${utilisateur.id} a déjà l'abonnement ${existant?.stripeSubscriptionId}.`,
+      existant
+        ? `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) ignoré, l'utilisateur ${utilisateur.id} a déjà l'abonnement ${existant.stripeSubscriptionId}.`
+        : `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) jamais payé, rien n'est enregistré pour l'utilisateur ${utilisateur.id}.`,
     );
     return null;
   }
+  // Premier passage à EN_RETARD : début de la grâce de 7 jours (RM-05, revue #159)
+  const grace = graceAFixer(existant, donnees);
+  if (grace) donnees.graceJusquA = grace;
 
   await tx.abonnement.upsert({
     where: { utilisateurId: utilisateur.id },
     create: { utilisateurId: utilisateur.id, ...donnees },
-    // graceJusquA n'est effacée que si l'abonnement est ACTIF (donneesAbonnement), même au
-    // réabonnement : un nouvel abonnement EN_RETARD garde la grâce jusqu'à ce que #83 la fixe
-    // (revue #157)
+    // graceJusquA n'est effacée que si l'abonnement est ACTIF (donneesAbonnement) et n'est fixée
+    // qu'au premier passage à EN_RETARD (graceAFixer); sinon elle n'est pas touchée
     update: donnees,
   });
   return { utilisateur, donnees };

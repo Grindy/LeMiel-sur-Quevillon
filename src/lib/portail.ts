@@ -2,6 +2,19 @@
 // « server-only », pas d'accès à la BD ni à Stripe), testées par Vitest. La session du portail est
 // créée par creerSessionPortail() (src/lib/services/abonnement.ts).
 
+import type { Abonnement } from "@prisma/client";
+
+// « Gérer mon abonnement » s'affiche tant que Stripe garde l'abonnement ouvert (revue #159) : ACTIF
+// (même annulé pour la fin de la période, pour pouvoir le reprendre), mais aussi EN_RETARD après la
+// grâce et IMPAYE. Ces deux derniers ne sont plus des Amis valides (estAmiDuRucher), mais ils
+// doivent pouvoir changer leur carte, et « Je m'abonne! » leur est refusé (refusAbonnement).
+export function abonnementAGerer(abonnement: Pick<Abonnement, "statut"> | null | undefined): boolean {
+  return abonnement?.statut === "ACTIF" || abonnement?.statut === "EN_RETARD" || abonnement?.statut === "IMPAYE";
+}
+
+export const MESSAGE_PAIEMENT_A_REGLER =
+  "Le dernier paiement de votre abonnement aux Amis du Rûcher a été refusé. Mettez votre carte à jour avec « Gérer mon abonnement » pour redevenir un Ami du Rûcher.";
+
 // Pages qui affichent « Gérer mon abonnement » : le client y revient en quittant le portail.
 // Liste fermée : la page de retour vient du navigateur, on n'accepte donc que ces adresses (sinon
 // le portail pourrait renvoyer vers n'importe quel site).

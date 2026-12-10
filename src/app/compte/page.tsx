@@ -11,6 +11,7 @@ import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
 import { formaterDate, formaterPrix, libelleStatutCommande } from "@/lib/format";
+import { MESSAGE_PAIEMENT_A_REGLER } from "@/lib/portail";
 
 export const metadata: Metadata = {
   title: "Mon compte | LeMiel-sur-Quévillon",
@@ -21,7 +22,7 @@ export default async function Compte() {
   // Page réservée aux utilisateurs connectés (#91)
   if (!session) redirect("/connexion");
 
-  const { utilisateur, estAbonne } = session;
+  const { utilisateur, estAbonne, abonnementAGerer } = session;
   const [adresses, commandes] = await Promise.all([
     listerAdresses(utilisateur.id),
     listerCommandes(utilisateur.id),
@@ -108,6 +109,14 @@ export default async function Compte() {
                     via le programme des Amis du Rûcher.
                   </p>
                   <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
+                </div>
+                <BoutonPortail pageRetour="/compte" />
+              </>
+            ) : abonnementAGerer ? (
+              // En retard après la grâce ou impayé : la carte doit être changée (revue #159)
+              <>
+                <div>
+                  <p>{MESSAGE_PAIEMENT_A_REGLER}</p>
                 </div>
                 <BoutonPortail pageRetour="/compte" />
               </>
