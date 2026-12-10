@@ -81,22 +81,40 @@ async function traiterPaiementCommande(
     // Plus assez de stock : remboursement complet. Appel à Stripe DANS la transaction : s'il
     // échoue, rien n'est enregistré et Stripe renverra l'événement; la clé d'idempotence empêche un
     // 2e remboursement. charge.refunded (#88) ne changera rien : la commande n'est pas PAYEE.
-    if (!paymentIntentId) throw new Error(`Session ${sessionId} payée sans PaymentIntent : remboursement impossible.`);
-    await stripe().refunds.create(
-      { payment_intent: paymentIntentId, metadata: { commandeId: commande.id, raison: "stock-insuffisant" } },
-      { idempotencyKey: `remboursement-${commande.id}` },
-    );
+    if (!paymentIntentId) {
+      // Ne devrait pas arriver en mode payment. Lever une erreur ferait renvoyer l'événement sans
+      // fin : on le journalise pour un remboursement à la main dans Stripe (revue #152).
+      console.error(
+        `Webhook Stripe : commande n° ${commande.numero} payée après annulation, stock insuffisant, mais session ${sessionId} sans PaymentIntent : rembourser à la main dans Stripe.`,
+      );
+      return;
+    }
+    try {
+      await stripe().refunds.create(
+        { payment_intent: paymentIntentId, metadata: { commandeId: commande.id, raison: "stock-insuffisant" } },
+        { idempotencyKey: `remboursement-${commande.id}` },
+      );
+    } catch (erreur) {
+      // Déjà remboursé (essai précédent dont l'écriture en BD a échoué, après les 24 h de la clé
+      // d'idempotence) : c'est le résultat voulu, on enregistre REMBOURSEE au lieu d'échouer en boucle
+      if ((erreur as { code?: string }).code !== "charge_already_refunded") throw erreur;
+    }
     await tx.commande.update({ where: { id: commande.id }, data: { statut: "REMBOURSEE", ...identifiants } });
     console.warn(`Webhook Stripe : commande n° ${commande.numero} payée après annulation, stock insuffisant : remboursée.`);
     return;
   }
 
-  // Conditionnel : jamais deux fois, même si deux événements différents arrivaient en même temps
+  // Conditionnel sur le statut LU au départ (revue #152) : si un 2e « Payer » (creerCommande →
+  // libererReservation) a annulé la commande et remis son stock depuis la lecture, elle n'est plus
+  // EN_ATTENTE et rien n'est écrit. L'erreur annule la transaction et Stripe renverra l'événement :
+  // au nouvel essai, la commande est lue ANNULEE et son stock est réservé de nouveau (RM-01).
   const { count } = await tx.commande.updateMany({
-    where: { id: commande.id, statut: { in: ["EN_ATTENTE", "ANNULEE"] } },
+    where: { id: commande.id, statut: commande.statut },
     data: { statut: "PAYEE", payeeLe: new Date(evenement.created * 1000), ...identifiants },
   });
-  if (count === 0) return;
+  if (count === 0) {
+    throw new Error(`Commande ${commande.id} modifiée pendant le traitement du paiement : Stripe réessaiera.`);
+  }
 
   // Panier vidé : les produits sont achetés (le code promo a été copié dans la commande, RM-10)
   const panier = await tx.panier.findUnique({ where: { utilisateurId: commande.utilisateurId }, select: { id: true } });
@@ -111,23 +129,30 @@ async function traiterPaiementCommande(
     include: {
       lignes: { orderBy: { nomProduit: "asc" } },
       codePromo: { select: { code: true } },
-      utilisateur: { select: { prenom: true, courriel: true } },
+      utilisateur: { select: { prenom: true, courriel: true, anonymiseLe: true } },
     },
   });
-  const client = { prenom: payee.utilisateur.prenom, courriel: payee.utilisateur.courriel };
+  // Compte supprimé (US-28) entre le paiement et le webhook : le courriel de la fiche est déjà la
+  // valeur neutre. On prend celui saisi dans Stripe Checkout, sinon aucun reçu (revue #152).
+  const courrielClient = payee.utilisateur.anonymiseLe
+    ? (session.customer_details?.email ?? null)
+    : payee.utilisateur.courriel;
+  const client = { prenom: payee.utilisateur.prenom, courriel: courrielClient ?? "inconnu" };
   const codePromo = payee.codePromo?.code;
 
   // Deux tâches séparées : l'échec de l'une n'empêche pas l'autre (chacune est journalisée)
-  apres(async () => {
-    const recu = genererRecu(payee, client, { codePromo });
-    await envoyerCourriel({ a: client.courriel, ...recu, cleIdempotence: `recu-${payee.id}` });
-  });
+  if (courrielClient) {
+    apres(async () => {
+      const recu = genererRecu(payee, client, { codePromo });
+      await envoyerCourriel({ a: courrielClient, ...recu, cleIdempotence: `recu-${payee.id}` });
+    });
+  }
   apres(async () => {
     const copie = genererRecu(payee, client, { codePromo, pourLivreur: true });
     await envoyerCourriel({
       a: courrielLivraison(),
       ...copie,
-      repondreA: client.courriel, // le bénévole peut répondre directement au client
+      repondreA: courrielClient ?? undefined, // le bénévole peut répondre directement au client
       cleIdempotence: `livraison-${payee.id}`,
     });
   });

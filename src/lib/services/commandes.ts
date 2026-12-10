@@ -45,7 +45,7 @@ export async function obtenirCommandeDeSession(utilisateurId: string, sessionId:
       numero: true,
       statut: true,
       totalEnCents: true,
-      lignes: { select: { nomProduit: true, formatProduit: true, quantite: true }, orderBy: { nomProduit: "asc" } },
+      lignes: { select: { id: true, nomProduit: true, formatProduit: true, quantite: true }, orderBy: { nomProduit: "asc" } },
     },
   });
 }

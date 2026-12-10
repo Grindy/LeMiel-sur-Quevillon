@@ -178,8 +178,21 @@ async function PopupPaiement({
     const session = await obtenirSession();
     const commande =
       session && sessionStripe ? await obtenirCommandeDeSession(session.utilisateur.id, sessionStripe) : null;
-    // Le client peut revenir de Stripe avant le webhook (#63) : la commande est alors encore en attente
-    const enConfirmation = commande?.statut === "EN_ATTENTE";
+    // Commande annulée payée quand même, et remboursée faute de stock (#63, RM-01) : pas de reçu
+    if (commande?.statut === "REMBOURSEE") {
+      return (
+        <Popup titre="Commande remboursée" type="erreur" fermerHref="/panier">
+          <p>
+            Commande #{commande.numero} : un produit n&apos;était plus en stock au moment de la confirmation de
+            votre paiement. Le montant de {formaterPrix(commande.totalEnCents)} vous est remboursé au complet.
+          </p>
+        </Popup>
+      );
+    }
+    // Le reçu n'est annoncé que pour une commande PAYEE. Le client peut revenir de Stripe avant le
+    // webhook (#63) : commande encore EN_ATTENTE, ou ANNULEE (2e « Payer ») en attendant que le
+    // webhook réserve de nouveau son stock ou la rembourse (revue #152).
+    const enConfirmation = commande?.statut !== "PAYEE";
     return (
       <Popup titre={`Merci de votre commande${session ? ` ${session.utilisateur.prenom}` : ""}!`} type="succes" fermerHref="/">
         {commande && (
@@ -191,7 +204,7 @@ async function PopupPaiement({
             </p>
             <ul className="popup-liste">
               {commande.lignes.map((l) => (
-                <li key={`${l.nomProduit}-${l.formatProduit}`}>
+                <li key={l.id}>
                   {l.quantite} × {l.nomProduit} ({l.formatProduit})
                 </li>
               ))}
