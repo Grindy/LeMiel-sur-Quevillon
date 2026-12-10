@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
+import BoutonPortail from "../components/BoutonPortail";
 import GestionAdresses from "./GestionAdresses";
 import InfosPersonnelles from "./InfosPersonnelles";
 import SupprimerCompte from "./SupprimerCompte";
@@ -10,6 +11,7 @@ import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
 import { formaterDate, formaterPrix, libelleStatutCommande } from "@/lib/format";
+import { MESSAGE_PAIEMENT_A_REGLER } from "@/lib/portail";
 
 export const metadata: Metadata = {
   title: "Mon compte | LeMiel-sur-Quévillon",
@@ -20,7 +22,7 @@ export default async function Compte() {
   // Page réservée aux utilisateurs connectés (#91)
   if (!session) redirect("/connexion");
 
-  const { utilisateur, estAbonne } = session;
+  const { utilisateur, estAbonne, abonnementAGerer } = session;
   const [adresses, commandes] = await Promise.all([
     listerAdresses(utilisateur.id),
     listerCommandes(utilisateur.id),
@@ -95,8 +97,8 @@ export default async function Compte() {
           </div>
         </section>
 
-        {/* État de l'abonnement (US-26) : un Ami du Rûcher gère son abonnement (portail Stripe,
-            branché plus tard avec #81); les autres sont invités à le devenir */}
+        {/* État de l'abonnement (US-26) : un Ami du Rûcher gère son abonnement (portail client de
+            Stripe, #81); les autres sont invités à le devenir */}
         <section>
           <div className="bloc-ambre bloc-abonne">
             {estAbonne ? (
@@ -108,9 +110,15 @@ export default async function Compte() {
                   </p>
                   <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
                 </div>
-                <button type="button" className="btn-action">
-                  Gérer mon abonnement
-                </button>
+                <BoutonPortail pageRetour="/compte" />
+              </>
+            ) : abonnementAGerer ? (
+              // En retard après la grâce ou impayé : la carte doit être changée (revue #159)
+              <>
+                <div>
+                  <p>{MESSAGE_PAIEMENT_A_REGLER}</p>
+                </div>
+                <BoutonPortail pageRetour="/compte" />
               </>
             ) : (
               <>

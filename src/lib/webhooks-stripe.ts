@@ -9,6 +9,7 @@ import type Stripe from "stripe";
 import {
   abonnementDeFacture,
   decisionEnregistrement,
+  graceAFixer,
   donneesAbonnement,
   recuAbonnement,
   type DonneesAbonnement,
@@ -28,11 +29,13 @@ export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionCl
 // Un gestionnaire par type d'événement de la section 3.5 du cahier. Il ne fait que le travail de BD
 // avec ctx.tx; les courriels passent par ctx.apres(). Ajouter le type aussi à la liste de
 // scripts/ecouter-stripe.ts.
-// À venir : invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82).
+// À venir : invoice.payment_failed (#83).
 const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
   "checkout.session.completed": traiterSessionTerminee,
   "checkout.session.expired": traiterSessionExpiree,
   "invoice.paid": traiterFacturePayee,
+  "customer.subscription.updated": traiterAbonnementModifie,
+  "customer.subscription.deleted": traiterAbonnementModifie,
   "charge.refunded": traiterRemboursement,
 };
 
@@ -106,6 +109,20 @@ async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: Conte
   });
 }
 
+// Abonnement modifié ou terminé chez Stripe (US-12, #82) :
+// - customer.subscription.updated : annulation demandée dans le portail (annuleFinPeriode, RM-09 :
+//   le client reste Ami du Rûcher jusqu'à la fin de la période payée) ou reprise de l'abonnement,
+//   changement de statut (en retard, impayé, de nouveau actif);
+// - customer.subscription.deleted : fin de la période après une annulation, ou annulation après
+//   l'échec de toutes les relances (#84) → ANNULE, le client n'est plus Ami du Rûcher.
+// Même traitement que les autres événements : l'état actuel est relu chez Stripe (un abonnement
+// annulé se relit encore). Un vieil abonnement fermé ne remplace pas un réabonnement
+// (decisionEnregistrement).
+async function traiterAbonnementModifie(evenement: Stripe.Event, { tx }: ContexteEvenement<Prisma.TransactionClient>) {
+  const abonnement = evenement.data.object as Stripe.Subscription;
+  await synchroniserAbonnement(tx, abonnement.id);
+}
+
 // Relit l'abonnement chez Stripe et l'enregistre dans la ligne Abonnement de son utilisateur (une
 // seule par utilisateur, remplacée au réabonnement). Renvoie null si rien n'est enregistré : statut
 // inconnu, utilisateur introuvable ou ancien abonnement fermé (decisionEnregistrement). Ces cas sont
@@ -141,21 +158,25 @@ async function synchroniserAbonnement(
   await tx.$queryRaw`SELECT id FROM "Utilisateur" WHERE id = ${utilisateur.id} FOR UPDATE`;
   const existant = await tx.abonnement.findUnique({
     where: { utilisateurId: utilisateur.id },
-    select: { stripeSubscriptionId: true },
+    select: { stripeSubscriptionId: true, graceJusquA: true },
   });
   if (decisionEnregistrement(existant, donnees) === "ignorer") {
     console.warn(
-      `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) ignoré, l'utilisateur ${utilisateur.id} a déjà l'abonnement ${existant?.stripeSubscriptionId}.`,
+      existant
+        ? `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) ignoré, l'utilisateur ${utilisateur.id} a déjà l'abonnement ${existant.stripeSubscriptionId}.`
+        : `Webhook Stripe : abonnement ${abonnementId} (${donnees.statut}) jamais payé, rien n'est enregistré pour l'utilisateur ${utilisateur.id}.`,
     );
     return null;
   }
+  // Premier passage à EN_RETARD : début de la grâce de 7 jours (RM-05, revue #159)
+  const grace = graceAFixer(existant, donnees);
+  if (grace) donnees.graceJusquA = grace;
 
   await tx.abonnement.upsert({
     where: { utilisateurId: utilisateur.id },
     create: { utilisateurId: utilisateur.id, ...donnees },
-    // graceJusquA n'est effacée que si l'abonnement est ACTIF (donneesAbonnement), même au
-    // réabonnement : un nouvel abonnement EN_RETARD garde la grâce jusqu'à ce que #83 la fixe
-    // (revue #157)
+    // graceJusquA n'est effacée que si l'abonnement est ACTIF (donneesAbonnement) et n'est fixée
+    // qu'au premier passage à EN_RETARD (graceAFixer); sinon elle n'est pas touchée
     update: donnees,
   });
   return { utilisateur, donnees };

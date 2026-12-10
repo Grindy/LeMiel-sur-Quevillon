@@ -29,7 +29,7 @@ export type FactureLue = {
 export type DonneesAbonnement = Pick<
   Abonnement,
   "stripeSubscriptionId" | "stripePriceId" | "statut" | "finPeriodeCourante" | "annuleFinPeriode"
-> & { graceJusquA?: null };
+> & { graceJusquA?: Date | null };
 
 // Statuts de Stripe → StatutAbonnement. « paused » n'arrive qu'après un essai sans carte (aucun essai
 // ici) : traité comme impayé (pas d'accès, abonnement encore ouvert chez Stripe). Statut inconnu
@@ -61,7 +61,7 @@ const STATUTS_FERMES: ReadonlySet<StatutAbonnement> = new Set(["ANNULE", "INCOMP
 // - annuleFinPeriode (RM-09) : annulation demandée dans le portail (cancel_at_period_end) ou à une
 //   date précise (cancel_at); l'accès reste valide jusque-là.
 // - graceJusquA est remis à null quand l'abonnement redevient ACTIF (US-13, critère 2); sinon il
-//   n'est pas touché (il est fixé par invoice.payment_failed, #83).
+//   n'est pas touché ici : la grâce d'un abonnement EN_RETARD est fixée par graceAFixer().
 export function donneesAbonnement(abonnement: AbonnementLu, prixAmis?: string): DonneesAbonnement | null {
   const statut = statutDepuisStripe(abonnement.status);
   const elements = abonnement.items.data;
@@ -81,7 +81,9 @@ export function donneesAbonnement(abonnement: AbonnementLu, prixAmis?: string): 
 export type Decision = "creer" | "mettre-a-jour" | "ignorer";
 
 // Une seule ligne Abonnement par utilisateur (mise à jour au réabonnement, section 9 du cahier).
-// - Aucune ligne : on la crée.
+// - Aucune ligne : on la crée, sauf pour un abonnement fermé (revue #159) : une tentative
+//   incomplète annulée par « Je m'abonne! » (annulerAbonnementsIncomplets) ne crée pas de ligne
+//   chez un utilisateur qui n'a jamais été abonné.
 // - Même abonnement Stripe : on le met à jour (toujours, c'est son état actuel chez Stripe).
 // - Autre abonnement Stripe : le nouveau ne remplace l'ancien que s'il est ouvert (actif, en retard,
 //   impayé). Ainsi, un événement en retard d'un ANCIEN abonnement annulé (ou d'une tentative
@@ -91,9 +93,28 @@ export function decisionEnregistrement(
   existant: Pick<Abonnement, "stripeSubscriptionId"> | null,
   entrant: Pick<DonneesAbonnement, "stripeSubscriptionId" | "statut">,
 ): Decision {
-  if (!existant) return "creer";
+  if (!existant) return STATUTS_FERMES.has(entrant.statut) ? "ignorer" : "creer";
   if (existant.stripeSubscriptionId === entrant.stripeSubscriptionId) return "mettre-a-jour";
   return STATUTS_FERMES.has(entrant.statut) ? "ignorer" : "mettre-a-jour";
+}
+
+// Période de grâce de RM-05 : 7 jours, comme les relances de Stripe (Smart Retries, 1 semaine, #84)
+export const DUREE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Grâce à enregistrer pour un abonnement EN_RETARD (RM-05, revue #159), ou undefined pour garder
+// celle de la ligne. Le premier événement qui fait passer l'abonnement à EN_RETARD (souvent
+// customer.subscription.updated, parfois avant invoice.payment_failed de #83) fixe la fin de la
+// grâce à maintenant + 7 jours; les événements suivants du même abonnement ne la repoussent pas.
+// Sans cela, estAmiDuRucher() retirait l'accès dès le premier paiement refusé (graceJusquA null).
+export function graceAFixer(
+  existant: Pick<Abonnement, "stripeSubscriptionId" | "graceJusquA"> | null,
+  entrant: Pick<DonneesAbonnement, "stripeSubscriptionId" | "statut">,
+  maintenant: Date = new Date(),
+): Date | undefined {
+  if (entrant.statut !== "EN_RETARD") return undefined;
+  const memeAbonnement = existant?.stripeSubscriptionId === entrant.stripeSubscriptionId;
+  if (memeAbonnement && existant?.graceJusquA) return undefined;
+  return new Date(maintenant.getTime() + DUREE_GRACE_MS);
 }
 
 // Abonnement d'une facture (null pour une facture qui ne vient pas d'un abonnement).

@@ -1050,6 +1050,19 @@ h2 {
   gap: 0.75rem;
 }
 
+/* « Gérer mon abonnement » (#81) : bouton et message éventuel empilés, sans prendre la largeur du
+   texte voisin dans .bloc-abonne */
+.bouton-portail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bloc-abonne > .bouton-portail {
+  flex: 0 0 auto;
+}
+
 /* « Vos informations » de /compte : libellé à gauche, valeur à droite (empilés sur mobile) */
 .infos-personnelles {
   display: grid;
