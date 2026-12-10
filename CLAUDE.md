@@ -70,7 +70,7 @@ Les tests unitaires (Vitest, `vitest.config.ts`) sont des fichiers `*.test.ts` p
 
 **Couche base de données (en cours) :**
 - `src/lib/prisma.ts` — `PrismaClient` singleton avec l'adaptateur `PrismaPg`, mis en cache sur `globalThis` hors production, marqué `import "server-only"` (ne l'importer que depuis des Server Components / server actions / route handlers, jamais depuis un composant `"use client"` comme `Header`).
-- `prisma.config.ts` — configuration Prisma 7 : lit `DATABASE_URL` depuis `.env` via `dotenv/config`; l'URL de la source de données est définie ici, pas dans `schema.prisma`.
+- `prisma.config.ts` — configuration Prisma 7 : lit `DATABASE_URL_UNPOOLED` (sinon `DATABASE_URL`) depuis `.env` via `dotenv/config`, pour la ligne de commande seulement; l'URL de la source de données est définie ici, pas dans `schema.prisma`.
 - `prisma/schema.prisma` contient le modèle de données (11 modèles, 6 énumérations, noms en français) décrit dans `docs/classes.md` et à la section 9 de `docs/cahier-des-charges.md`; il utilise le générateur `prisma-client-js` (`.gitignore` prévoit déjà `/src/generated/prisma` pour le nouveau générateur `prisma-client`). Toute modification du schéma doit être reportée dans ces deux documents.
 
 ## Tableau de projet
@@ -120,7 +120,8 @@ Règles :
 ## Environnement
 
 `.env` (ignoré par git) doit définir :
-- `DATABASE_URL` : chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`.
+- `DATABASE_URL` : chaîne de connexion Postgres; pour Neon, inclure `?sslmode=require`. Le site l'utilise (`src/lib/prisma.ts`) : pour Neon, l'adresse du pooler (`-pooler` dans le nom d'hôte).
+- `DATABASE_URL_UNPOOLED` : adresse **directe** de la même base (Neon → Connect, sans « Connection pooling »), utilisée seulement par la ligne de commande de Prisma (`prisma.config.ts` : `migrate`, `studio`). À travers le pooler, le verrou de migration de Prisma (`pg_advisory_lock(72707369)`) peut rester pris par une connexion du pooler et faire échouer les migrations suivantes (P1002). Sans cette variable, `DATABASE_URL` est utilisée.
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` et `CLERK_SECRET_KEY` : clés de l'application Clerk (Configure → API keys). Obligatoires : le site ne démarre pas sans elles. Les clés de développement se partagent en privé dans l'équipe, jamais dans Git.
 - `CLERK_WEBHOOK_SIGNING_SECRET` : secret du webhook de Clerk (Configure → Webhooks), quand le webhook est configuré (déploiement).
 - `BLOB_READ_WRITE_TOKEN` : jeton du store Vercel Blob des photos de produits (`src/lib/services/images.ts`, #45); ajouté par Vercel quand le store est lié au projet. Sans jeton, le formulaire produit refuse les photos avec un message (le produit peut être enregistré sans photo). Les URL `*.public.blob.vercel-storage.com/produits/**` sont permises dans `next.config.ts`, qui accepte aussi des envois de server actions de 5 Mo (photo de 4 Mo au plus).
