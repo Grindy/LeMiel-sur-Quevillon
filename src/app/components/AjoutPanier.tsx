@@ -18,6 +18,9 @@ export const MESSAGE_TOUT_LE_STOCK = "Vous avez déjà tout le stock disponible 
 // Bas d'une card du catalogue : quantité + bouton rond « +🛒 ». Désactivés si le produit est épuisé
 // (RM-11) ou si le client a déjà tout le stock disponible dans son panier (#140). La vérification de
 // ajouterAuPanier et son message restent en place (ex. deux onglets).
+// Le texte d'aide est visible et placé juste avant les contrôles (pas de title : un bouton désactivé
+// ne reçoit pas le focus et certains navigateurs n'affichent pas son infobulle). Le parent
+// .boite-image-texte est une colonne : le texte s'affiche au-dessus du formulaire.
 export default function AjoutPanier({ produitId, nomProduit, quantiteRestante, epuise }: AjoutPanierProps) {
   const toutDansLePanier = !epuise && quantiteRestante <= 0;
   const desactive = epuise || toutDansLePanier;
@@ -46,7 +49,6 @@ export default function AjoutPanier({ produitId, nomProduit, quantiteRestante, e
           disabled={desactive}
           aria-label={`Ajouter ${nomProduit} au panier`}
           aria-describedby={toutDansLePanier ? idAide : undefined}
-          title={toutDansLePanier ? MESSAGE_TOUT_LE_STOCK : undefined}
         >
           <Plus aria-hidden="true" strokeWidth={3} />
           <ShoppingCart aria-hidden="true" />

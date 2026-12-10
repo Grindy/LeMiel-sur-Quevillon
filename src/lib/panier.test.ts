@@ -110,4 +110,11 @@ describe("quantiteRestanteAAjouter (#140)", () => {
     // Il en a réservé 2, il en reste 3 en stock, et il en a 2 dans son panier
     expect(quantiteRestanteAAjouter(enStock(3), 2, 2)).toBe(3);
   });
+
+  it("réservation d'un produit retiré du panier : les exemplaires réservés restent ajoutables (revue #150)", () => {
+    // 2 réservés puis retirés du panier, 3 encore publiés : 5 comme dans ajouterAuPanier
+    expect(quantiteRestanteAAjouter(enStock(3), 0, 2)).toBe(5);
+    // Il a réservé les 2 derniers (EPUISE) et n'en a plus qu'un dans son panier : il peut en remettre 1
+    expect(quantiteRestanteAAjouter({ statut: "EPUISE", quantiteDisponible: 0 }, 1, 2)).toBe(1);
+  });
 });
