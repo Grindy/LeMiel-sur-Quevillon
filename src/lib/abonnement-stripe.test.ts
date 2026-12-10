@@ -3,6 +3,8 @@ import {
   abonnementDeFacture,
   decisionEnregistrement,
   donneesAbonnement,
+  DUREE_GRACE_MS,
+  graceAFixer,
   recuAbonnement,
   statutDepuisStripe,
   type AbonnementLu,
@@ -99,8 +101,16 @@ describe("donneesAbonnement (#79)", () => {
 });
 
 describe("decisionEnregistrement (#79)", () => {
-  it("aucune ligne → creer", () => {
-    expect(decisionEnregistrement(null, { stripeSubscriptionId: "sub_nouveau", statut: "INCOMPLET" })).toBe("creer");
+  it("aucune ligne → creer un abonnement ouvert", () => {
+    for (const statut of ["ACTIF", "EN_RETARD", "IMPAYE"] as const) {
+      expect(decisionEnregistrement(null, { stripeSubscriptionId: "sub_nouveau", statut })).toBe("creer");
+    }
+  });
+
+  it("aucune ligne → ignorer un abonnement jamais payé ou annulé (revue #159)", () => {
+    for (const statut of ["INCOMPLET", "ANNULE"] as const) {
+      expect(decisionEnregistrement(null, { stripeSubscriptionId: "sub_nouveau", statut })).toBe("ignorer");
+    }
   });
 
   it("même abonnement → mettre-a-jour, quel que soit le statut", () => {
@@ -147,5 +157,32 @@ describe("abonnementDeFacture et recuAbonnement (#79)", () => {
     expect(recuAbonnement({ billing_reason: null, total: 345 })).toBeNull();
     expect(recuAbonnement({ billing_reason: "subscription_cycle", total: 0 })).toBeNull();
     expect(recuAbonnement({ billing_reason: "subscription_create", total: 0 })).toBeNull();
+  });
+});
+
+describe("graceAFixer (RM-05, revue #159)", () => {
+  const maintenant = new Date("2027-01-10T12:00:00Z");
+  const finGrace = new Date(maintenant.getTime() + DUREE_GRACE_MS);
+
+  it("premier passage à EN_RETARD : grâce de 7 jours à partir de maintenant", () => {
+    const existant = { stripeSubscriptionId: "sub_1", graceJusquA: null };
+    expect(graceAFixer(existant, { stripeSubscriptionId: "sub_1", statut: "EN_RETARD" }, maintenant)).toEqual(finGrace);
+    expect(graceAFixer(null, { stripeSubscriptionId: "sub_1", statut: "EN_RETARD" }, maintenant)).toEqual(finGrace);
+  });
+
+  it("grâce déjà fixée pour le même abonnement : pas repoussée", () => {
+    const existant = { stripeSubscriptionId: "sub_1", graceJusquA: new Date("2027-01-12T00:00:00Z") };
+    expect(graceAFixer(existant, { stripeSubscriptionId: "sub_1", statut: "EN_RETARD" }, maintenant)).toBeUndefined();
+  });
+
+  it("grâce d'un ancien abonnement : nouvelle grâce pour le nouvel abonnement", () => {
+    const existant = { stripeSubscriptionId: "sub_ancien", graceJusquA: new Date("2026-01-01T00:00:00Z") };
+    expect(graceAFixer(existant, { stripeSubscriptionId: "sub_1", statut: "EN_RETARD" }, maintenant)).toEqual(finGrace);
+  });
+
+  it("autre statut que EN_RETARD : rien", () => {
+    for (const statut of ["ACTIF", "IMPAYE", "ANNULE", "INCOMPLET"] as const) {
+      expect(graceAFixer(null, { stripeSubscriptionId: "sub_1", statut }, maintenant)).toBeUndefined();
+    }
   });
 });

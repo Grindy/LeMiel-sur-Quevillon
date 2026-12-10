@@ -9,6 +9,7 @@ import type { Utilisateur } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { estAmiDuRucher } from "./abonnement";
+import { abonnementAGerer } from "./portail";
 import { etatDemo } from "./mode-demo";
 import { prisma } from "./prisma";
 import { abonnementsDemo, utilisateursDemo } from "./services/donnees-demo";
@@ -17,6 +18,9 @@ import { utilisateurCourant } from "./utilisateur";
 export type Session = {
   utilisateur: Utilisateur;
   estAbonne: boolean; // Ami du Rûcher valide (RM-05, RM-06)
+  // Abonnement encore ouvert chez Stripe, même en retard après la grâce ou impayé : « Gérer mon
+  // abonnement » reste offert pour changer la carte (revue #159)
+  abonnementAGerer: boolean;
   estAdmin: boolean; // rôle ADMINISTRATEUR (RM-08)
 };
 
@@ -35,7 +39,12 @@ export async function obtenirSession(): Promise<Session | null> {
   // Ami du Rûcher valide : actif ou en période de grâce (RM-05, RM-06)
   const estAbonne = estAmiDuRucher(abonnement);
 
-  return { utilisateur, estAbonne, estAdmin: utilisateur.role === "ADMINISTRATEUR" };
+  return {
+    utilisateur,
+    estAbonne,
+    abonnementAGerer: abonnementAGerer(abonnement),
+    estAdmin: utilisateur.role === "ADMINISTRATEUR",
+  };
 }
 
 // Pour les pages et les actions réservées aux administrateurs (RM-08) : envoie un invité à la
@@ -52,7 +61,13 @@ function sessionDemo(etat: NonNullable<ReturnType<typeof etatDemo>>): Session | 
 
   const utilisateur = utilisateursDemo[etat];
   // Ami du Rûcher valide : actif ou en période de grâce (RM-05, RM-06)
-  const estAbonne = estAmiDuRucher(abonnementsDemo.find((a) => a.utilisateurId === utilisateur.id));
+  const abonnement = abonnementsDemo.find((a) => a.utilisateurId === utilisateur.id);
+  const estAbonne = estAmiDuRucher(abonnement);
 
-  return { utilisateur, estAbonne, estAdmin: utilisateur.role === "ADMINISTRATEUR" };
+  return {
+    utilisateur,
+    estAbonne,
+    abonnementAGerer: abonnementAGerer(abonnement),
+    estAdmin: utilisateur.role === "ADMINISTRATEUR",
+  };
 }

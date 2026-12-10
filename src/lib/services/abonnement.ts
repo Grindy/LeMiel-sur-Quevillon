@@ -13,7 +13,8 @@ import {
   tauxTaxesAbonnement,
 } from "@/lib/abonnement-checkout";
 import { prisma } from "@/lib/prisma";
-import { obtenirClientStripe } from "@/lib/services/client-stripe";
+import { adresseRetourPortail, MESSAGE_AUCUN_ABONNEMENT } from "@/lib/portail";
+import { clientStripeExistant, obtenirClientStripe } from "@/lib/services/client-stripe";
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
 import { stripe } from "@/lib/stripe";
 import { anneeCivile, doitPercevoirTaxes } from "@/lib/taxes";
@@ -92,6 +93,42 @@ export async function creerSessionAbonnement(params: {
     },
     { maxWait: 10_000, timeout: 30_000 },
   );
+}
+
+// « Gérer mon abonnement » (US-12, #81) : session du portail client de Stripe, configurée par
+// « npm run stripe:portail » (#80) : changer sa carte, annuler à la fin de la période payée sans
+// remboursement (RM-09), voir ses factures. Les changements faits dans le portail reviennent par les
+// webhooks customer.subscription.updated et .deleted (#82).
+// Ouvert à tout client qui a un client Stripe (pas seulement aux Amis valides) : un abonné en
+// retard doit pouvoir changer sa carte (US-13). Lance une erreur si Stripe ou la configuration fait
+// défaut.
+export async function creerSessionPortail(params: {
+  utilisateur: Pick<Utilisateur, "id">;
+  origine: string;
+  pageRetour: unknown;
+}): Promise<ResultatSessionAbonnement> {
+  const { utilisateur, origine, pageRetour } = params;
+
+  const configuration = process.env.STRIPE_PORTAIL_CONFIG;
+  if (!configuration) throw new Error("STRIPE_PORTAIL_CONFIG est absente : lancez « npm run stripe:portail ».");
+
+  const fiche = await prisma.utilisateur.findUnique({
+    where: { id: utilisateur.id },
+    select: { id: true, stripeCustomerId: true },
+  });
+  if (!fiche) return { ok: false, message: MESSAGE_MODE_DEMO };
+
+  // Client absent, ou d'un autre compte Stripe ou d'un autre mode (oublié par clientStripeExistant)
+  const clientStripeId = await clientStripeExistant(fiche);
+  if (!clientStripeId) return { ok: false, message: MESSAGE_AUCUN_ABONNEMENT };
+
+  const session = await stripe().billingPortal.sessions.create({
+    customer: clientStripeId,
+    configuration,
+    locale: "fr-CA",
+    return_url: adresseRetourPortail(origine, pageRetour),
+  });
+  return { ok: true, url: session.url };
 }
 
 // Retour de Stripe sur ?abonnement=succes&session_id=… (revue #153) : vrai seulement si la session
