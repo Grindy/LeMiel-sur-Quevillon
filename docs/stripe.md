@@ -175,6 +175,8 @@ Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'
 
 Abonnement (#78) : se connecter avec un compte qui n'est pas abonné, aller sur `/amis-du-rucher` et cliquer sur « Je m'abonne! ». La page de Stripe affiche 3,00 $ par mois (3,45 $ avec `SEUIL_TAXES_CENTS=0` : TPS 0,15 $ et TVQ 0,30 $). Retour sur `/amis-du-rucher?abonnement=succes` ou `?abonnement=abandon`. Avec `npm run stripe:ecouter` lancé, les webhooks `checkout.session.completed` et `invoice.paid` (#79) enregistrent l'abonnement `ACTIF` dans la BD (table `Abonnement`, fin de période dans un mois) et le reçu de bienvenue est envoyé (affiché dans la console sans `RESEND_API_KEY`); aucun reçu de Stripe ne doit arriver (section 7). La page affiche ensuite « Gérer mon abonnement ».
 
+Gérer l'abonnement (#81, #82) : cliquer sur « Gérer mon abonnement » (`/amis-du-rucher` ou `/compte`) ouvre le portail de Stripe en français. Y annuler l'abonnement : au retour, la ligne `Abonnement` a `annuleFinPeriode` à vrai (webhook `customer.subscription.updated`) et le client reste Ami du Rûcher. Reprendre l'abonnement dans le portail remet `annuleFinPeriode` à faux. Pour voir la fin de l'abonnement sans attendre un mois : Stripe → l'abonnement → **Cancel subscription** → **Immediately** : le webhook `customer.subscription.deleted` passe la ligne à `ANNULE` et la page affiche de nouveau « Je m'abonne! ».
+
 ## Déploiement et mode réel
 
 Le passage au compte Stripe officiel (mode réel) et la configuration de Vercel sont décrits pas à pas dans **[docs/stripe-production.md](stripe-production.md)** : clé réelle, prix et portail en mode réel, relances, webhook de production, variables de Vercel par portée (Production en mode réel, Preview en mode test) et premier paiement réel.

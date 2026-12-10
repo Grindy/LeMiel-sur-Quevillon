@@ -28,11 +28,13 @@ export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionCl
 // Un gestionnaire par type d'événement de la section 3.5 du cahier. Il ne fait que le travail de BD
 // avec ctx.tx; les courriels passent par ctx.apres(). Ajouter le type aussi à la liste de
 // scripts/ecouter-stripe.ts.
-// À venir : invoice.payment_failed (#83), customer.subscription.updated et .deleted (#82).
+// À venir : invoice.payment_failed (#83).
 const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
   "checkout.session.completed": traiterSessionTerminee,
   "checkout.session.expired": traiterSessionExpiree,
   "invoice.paid": traiterFacturePayee,
+  "customer.subscription.updated": traiterAbonnementModifie,
+  "customer.subscription.deleted": traiterAbonnementModifie,
   "charge.refunded": traiterRemboursement,
 };
 
@@ -104,6 +106,20 @@ async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: Conte
   apres(async () => {
     await envoyerCourriel({ a: courriel, ...recu, cleIdempotence: `recu-abonnement-${facture.id}` });
   });
+}
+
+// Abonnement modifié ou terminé chez Stripe (US-12, #82) :
+// - customer.subscription.updated : annulation demandée dans le portail (annuleFinPeriode, RM-09 :
+//   le client reste Ami du Rûcher jusqu'à la fin de la période payée) ou reprise de l'abonnement,
+//   changement de statut (en retard, impayé, de nouveau actif);
+// - customer.subscription.deleted : fin de la période après une annulation, ou annulation après
+//   l'échec de toutes les relances (#84) → ANNULE, le client n'est plus Ami du Rûcher.
+// Même traitement que les autres événements : l'état actuel est relu chez Stripe (un abonnement
+// annulé se relit encore). Un vieil abonnement fermé ne remplace pas un réabonnement
+// (decisionEnregistrement).
+async function traiterAbonnementModifie(evenement: Stripe.Event, { tx }: ContexteEvenement<Prisma.TransactionClient>) {
+  const abonnement = evenement.data.object as Stripe.Subscription;
+  await synchroniserAbonnement(tx, abonnement.id);
 }
 
 // Relit l'abonnement chez Stripe et l'enregistre dans la ligne Abonnement de son utilisateur (une

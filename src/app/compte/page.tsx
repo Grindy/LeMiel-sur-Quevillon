@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import Banniere from "../components/Banniere";
+import BoutonPortail from "../components/BoutonPortail";
 import GestionAdresses from "./GestionAdresses";
 import InfosPersonnelles from "./InfosPersonnelles";
 import SupprimerCompte from "./SupprimerCompte";
@@ -95,8 +96,8 @@ export default async function Compte() {
           </div>
         </section>
 
-        {/* État de l'abonnement (US-26) : un Ami du Rûcher gère son abonnement (portail Stripe,
-            branché plus tard avec #81); les autres sont invités à le devenir */}
+        {/* État de l'abonnement (US-26) : un Ami du Rûcher gère son abonnement (portail client de
+            Stripe, #81); les autres sont invités à le devenir */}
         <section>
           <div className="bloc-ambre bloc-abonne">
             {estAbonne ? (
@@ -108,9 +109,7 @@ export default async function Compte() {
                   </p>
                   <p>Votre support nous est très précieux et nous vous en remercions infiniment!</p>
                 </div>
-                <button type="button" className="btn-action">
-                  Gérer mon abonnement
-                </button>
+                <BoutonPortail pageRetour="/compte" />
               </>
             ) : (
               <>
