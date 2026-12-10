@@ -160,6 +160,12 @@ classDiagram
     -DateTime recuLe
   }
 
+  class LimiteRequete {
+    -String cle
+    -DateTime fenetre
+    -int compte
+  }
+
   class Role {
     <<enumeration>>
     CLIENT
@@ -218,3 +224,5 @@ classDiagram
 ```
 
 `EvenementWebhook` n'a pas de relation : c'est un registre des événements Stripe déjà traités (RM-14).
+
+`LimiteRequete` n'a pas de relation non plus : c'est un compteur des requêtes sensibles par action, utilisateur et minute (ENF-04). Sa clé `cle` (« action:utilisateurId ») et `fenetre` (début de la minute) forment la clé primaire.

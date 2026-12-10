@@ -15,9 +15,11 @@ import {
   MESSAGE_PANIER_VIDE,
   messageStockInsuffisant,
 } from "@/lib/commande";
+import { MESSAGE_TROP_DE_REQUETES } from "@/lib/limite-requetes";
 import { origineDuSite } from "@/lib/origine";
 import { prisma } from "@/lib/prisma";
 import { creerSessionCheckout, expirerSessionsCheckout } from "@/lib/services/checkout";
+import { requetePermise } from "@/lib/services/limite-requetes";
 import { libererReservation, reserverProduit } from "@/lib/services/reservation";
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
 import { obtenirSession } from "@/lib/session";
@@ -37,6 +39,9 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
   if (typeof adresseId !== "string" || adresseId === "") {
     return { ok: false, message: MESSAGE_ADRESSE_INTROUVABLE };
   }
+  // ENF-04 : 10 « Payer » par minute au plus (chaque essai crée une session Stripe). Après les
+  // vérifications qui ne touchent ni la BD ni Stripe, qui ne consomment donc pas le quota.
+  if (!(await requetePermise("paiement", utilisateurId))) return { ok: false, message: MESSAGE_TROP_DE_REQUETES };
 
   const maintenant = new Date();
   try {
