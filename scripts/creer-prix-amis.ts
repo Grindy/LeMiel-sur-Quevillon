@@ -10,10 +10,11 @@
 
 import "dotenv/config";
 import type Stripe from "stripe";
+import { PRIX_AMIS_EN_CENTS } from "../src/lib/abonnement-checkout";
 import { stripe } from "../src/lib/stripe";
 
 const CLE_PRIX = "amis_du_rucher_mensuel"; // lookup_key : identifiant stable du prix, d'un compte à l'autre
-const MONTANT_EN_CENTS = 300; // 3,00 $ par mois avant taxes (section 3.4 du cahier)
+const MONTANT_EN_CENTS = PRIX_AMIS_EN_CENTS; // 3,00 $ par mois avant taxes (section 3.4 du cahier)
 const DEVISE = "cad";
 
 function decrire(prix: Stripe.Price): string {
@@ -53,7 +54,7 @@ async function main() {
       unit_amount: MONTANT_EN_CENTS,
       currency: DEVISE,
       recurring: { interval: "month" }, // aucun essai : trial_period_days n'est pas défini
-      tax_behavior: "exclusive", // montant avant taxes (TPS et TVQ selon RM-17, ajoutées par #78)
+      tax_behavior: "exclusive", // montant avant taxes (TPS et TVQ selon RM-17 : TaxRate de « npm run stripe:taxes », #78)
       product_data: {
         name: "Amis du Rûcher",
         statement_descriptor: "AMIS DU RUCHER",

@@ -7,7 +7,6 @@
 // est redirigé vers la page de paiement de Stripe.
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { MESSAGE_HORS_ZONE } from "@/lib/adresse";
 import {
   construireCommande,
@@ -16,6 +15,7 @@ import {
   MESSAGE_PANIER_VIDE,
   messageStockInsuffisant,
 } from "@/lib/commande";
+import { origineDuSite } from "@/lib/origine";
 import { prisma } from "@/lib/prisma";
 import { creerSessionCheckout, expirerSessionsCheckout } from "@/lib/services/checkout";
 import { libererReservation, reserverProduit } from "@/lib/services/reservation";
@@ -148,16 +148,4 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
     console.error("Création de la commande impossible :", erreur);
     return { ok: false, message: "La commande n'a pas pu être créée. Veuillez réessayer." };
   }
-}
-
-// Adresse de notre site pour les retours de Stripe (success_url, cancel_url). Une server action
-// reçoit toujours l'en-tête Origin, que Next compare à l'hôte (protection CSRF) avant d'exécuter
-// l'action.
-async function origineDuSite(): Promise<string> {
-  const entetes = await headers();
-  const origine = entetes.get("origin");
-  if (origine) return origine;
-  const hote = entetes.get("x-forwarded-host") ?? entetes.get("host");
-  if (!hote) throw new Error("Adresse du site introuvable dans la requête.");
-  return `${entetes.get("x-forwarded-proto") ?? "https"}://${hote}`;
 }

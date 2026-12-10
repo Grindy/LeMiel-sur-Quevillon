@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Banniere from "../components/Banniere";
+import Popup from "../components/Popup";
+import BoutonAbonnement from "./BoutonAbonnement";
 import { obtenirSession } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Amis du Rûcher | LeMiel-sur-Quévillon",
 };
 
-export default async function AmisDuRucher() {
+type AmisDuRucherProps = {
+  // Retour de Stripe après la page de paiement de l'abonnement (#78) : ?abonnement=succes | abandon
+  searchParams: Promise<{ abonnement?: string }>;
+};
+
+export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) {
+  const { abonnement } = await searchParams;
   const session = await obtenirSession();
 
   return (
@@ -45,14 +53,35 @@ export default async function AmisDuRucher() {
           </div>
         </section>
 
-        {/* Abonnement par Stripe Checkout (#78) et portail client (#81) : branchés plus tard,
-            les boutons ne font rien pour l'instant. */}
-        <div className="rangee-boutons rangee-centree">
-          <button type="button" className="btn-action">
-            {session?.estAbonne ? "Gérer mon abonnement" : "Je m'abonne!"}
-          </button>
-        </div>
+        <BoutonAbonnement connecte={session !== null} estAbonne={session?.estAbonne ?? false} />
       </div>
+
+      {abonnement && <PopupAbonnement abonnement={abonnement} prenom={session?.utilisateur.prenom} />}
     </div>
   );
+}
+
+// Popups au retour de Stripe (#78). L'abonnement n'est enregistré que par le webhook (#79, RM-15) :
+// au retour, il peut ne pas être encore actif, d'où « en cours de confirmation ».
+function PopupAbonnement({ abonnement, prenom }: { abonnement: string; prenom?: string }) {
+  if (abonnement === "succes") {
+    return (
+      <Popup titre={`Merci de votre soutien${prenom ? ` ${prenom}` : ""}!`} type="succes" fermerHref="/amis-du-rucher">
+        <p>
+          Votre abonnement aux Amis du Rûcher est en cours de confirmation. Il sera actif dans
+          quelques instants.
+        </p>
+      </Popup>
+    );
+  }
+
+  if (abonnement === "abandon") {
+    return (
+      <Popup titre="Abonnement non finalisé" type="erreur" fermerHref="/amis-du-rucher">
+        <p>Votre abonnement n&apos;a pas été finalisé. Aucun montant n&apos;a été prélevé.</p>
+      </Popup>
+    );
+  }
+
+  return null;
 }
