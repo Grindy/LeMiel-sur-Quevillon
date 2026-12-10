@@ -117,11 +117,12 @@ model Produit {
 }
 
 model Panier {
-  id            String   @id @default(cuid())
-  utilisateurId String   @unique
-  codePromoId   String? // code appliqué avec « Appliquer », recopié dans la commande au paiement (RM-10)
-  creeLe        DateTime @default(now())
-  modifieLe     DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  utilisateurId       String   @unique
+  codePromoId         String? // code appliqué avec « Appliquer », recopié dans la commande au paiement (RM-10)
+  jetonInviteFusionne String? // jeton du dernier panier d'invité fusionné (#120) : une 2e fusion du même témoin ne change rien
+  creeLe              DateTime @default(now())
+  modifieLe           DateTime @updatedAt
 
   utilisateur Utilisateur     @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
   codePromo   CodePromo?      @relation(fields: [codePromoId], references: [id], onDelete: SetNull)

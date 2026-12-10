@@ -10,10 +10,22 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { etatDemo } from "@/lib/mode-demo";
-import { lireQuantite, MESSAGE_QUANTITE_INVALIDE, verifierQuantitePanier } from "@/lib/panier";
-import { MESSAGE_PANIER_PLEIN, quantiteApresFusion, quantiteInvite, remplacerLigne } from "@/lib/panier-invite";
+import { lireQuantite, MESSAGE_QUANTITE_INVALIDE, QUANTITE_MAX_LIGNE, verifierQuantitePanier } from "@/lib/panier";
+import {
+  fusionDejaFaite,
+  MESSAGE_LIGNE_PLEINE,
+  MESSAGE_PANIER_PLEIN,
+  quantiteApresFusion,
+  quantiteInvite,
+  remplacerLigne,
+} from "@/lib/panier-invite";
 import { prisma } from "@/lib/prisma";
-import { lireTemoinPanier, ecrireTemoinPanier, supprimerTemoinPanier } from "@/lib/services/panier-invite";
+import {
+  ecrireTemoinPanier,
+  lireJetonTemoin,
+  lireTemoinPanier,
+  supprimerTemoinPanier,
+} from "@/lib/services/panier-invite";
 import { quantitesReservees } from "@/lib/services/reservation";
 import { obtenirSession } from "@/lib/session";
 import type { EtatAction } from "./etat";
@@ -188,7 +200,11 @@ async function ajouterAuPanierInvite(produitId: string, quantite: number): Promi
       where: { id: produitId },
       select: { nom: true, statut: true, quantiteDisponible: true },
     });
-    const verification = verifierQuantitePanier(produit, quantiteInvite(lignes, produitId) + quantite);
+    const total = quantiteInvite(lignes, produitId) + quantite;
+    // Le témoin garde au plus QUANTITE_MAX_LIGNE par produit (revue #161) : refus clair plutôt
+    // qu'une ligne ramenée en silence à la lecture
+    if (total > QUANTITE_MAX_LIGNE) return { ok: false, message: MESSAGE_LIGNE_PLEINE };
+    const verification = verifierQuantitePanier(produit, total);
     if (!verification.succes) return { ok: false, message: verification.message };
 
     const nouvelles = remplacerLigne(lignes, produitId, verification.quantite);
@@ -230,8 +246,10 @@ async function changerQuantiteInvite(produitId: string, nouvelle: number): Promi
 // a encore le témoin : après la connexion ou l'inscription, peu importe la page de retour. Les
 // quantités s'additionnent sans dépasser le stock (quantiteApresFusion); les produits introuvables,
 // en brouillon ou épuisés sont ignorés. Le témoin est supprimé dans la même réponse : recharger la
-// page ne refait pas la fusion. Le panier du compte est verrouillé (upsert, puis lignes en ordre
-// d'id) pendant la transaction, comme ajouterAuPanier.
+// page ne refait pas la fusion. Le panier du compte est verrouillé (SELECT … FOR UPDATE) pendant la
+// transaction. Deux requêtes parties avec le même témoin (deux onglets rafraîchis par Clerk après la
+// connexion) ne fusionnent qu'une fois (revue #161) : la première note le jeton du témoin dans
+// Panier.jetonInviteFusionne, la seconde le trouve sous le verrou et ne change rien.
 export async function fusionnerPanierInvite(): Promise<void> {
   const session = await obtenirSession();
   if (!session) return; // déconnecté entre-temps : le témoin reste pour plus tard
@@ -247,6 +265,7 @@ export async function fusionnerPanierInvite(): Promise<void> {
   }
   const utilisateurId = session.utilisateur.id;
   const ids = lignes.map((l) => l.produitId).sort();
+  const jeton = await lireJetonTemoin();
 
   try {
     await avecReessai(() =>
@@ -257,6 +276,15 @@ export async function fusionnerPanierInvite(): Promise<void> {
           update: {},
           select: { id: true },
         });
+        // Verrou du panier jusqu'à la fin de la transaction : une 2e fusion attend la 1re, puis lit
+        // le jeton qu'elle a noté
+        await tx.$queryRaw`SELECT id FROM "Panier" WHERE id = ${panier.id} FOR UPDATE`;
+        const { jetonInviteFusionne } = await tx.panier.findUniqueOrThrow({
+          where: { id: panier.id },
+          select: { jetonInviteFusionne: true },
+        });
+        if (fusionDejaFaite(jetonInviteFusionne, jeton)) return;
+
         const [produits, existantes, reservees] = await Promise.all([
           tx.produit.findMany({
             where: { id: { in: ids } },
@@ -285,6 +313,7 @@ export async function fusionnerPanierInvite(): Promise<void> {
             update: { quantite },
           });
         }
+        if (jeton) await tx.panier.update({ where: { id: panier.id }, data: { jetonInviteFusionne: jeton } });
       }),
     );
     await supprimerTemoinPanier();

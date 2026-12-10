@@ -574,7 +574,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 |---|---|
 | Utilisateur | `id`, `clerkId?` (unique), `prenom`, `nom`, `courriel` (unique), `telephone?`, `role: Role`, `stripeCustomerId?` (unique), `anonymiseLe?`, `creeLe`, `modifieLe` |
 | Adresse | `id`, `utilisateurId`, `prenom`, `nom` (destinataire), `telephone?`, `ligne1`, `ligne2?`, `ville`, `province` (« QC »), `codePostal` (normalisé « J0Y 1X0 »), `parDefaut`, `creeLe` |
-| Panier | `id`, `utilisateurId` (unique), `codePromoId?`, `creeLe`, `modifieLe` |
+| Panier | `id`, `utilisateurId` (unique), `codePromoId?`, `jetonInviteFusionne?` (jeton du dernier panier d'invité fusionné, #120), `creeLe`, `modifieLe` |
 | ProduitPanier | `panierId` + `produitId` (clé composée), `quantite`, `ajouteLe` |
 | Produit | `id`, `nom`, `description`, `format`, `prixEnCents`, `quantiteDisponible`, `saison: Saison`, `annee`, `imageUrl?`, `statutTaxe: StatutTaxe`, `statut: StatutProduit`, `epuiseLe?`, `creeLe`, `modifieLe` |
 | Commande | `id`, `numero` (auto-incrément, unique), `utilisateurId`, `adresseId?`, `codePromoId?`, `statut: StatutCommande`, `livraisonNom`, `livraisonTelephone?`, `livraisonLigne1`, `livraisonLigne2?`, `livraisonVille`, `livraisonCodePostal`, `sousTotalEnCents`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents`, `totalEnCents`, `stripeCheckoutSessionId?` (unique), `stripePaymentIntentId?` (unique), `expireLe`, `payeeLe?`, `creeLe`, `recuEnvoyeLe?`, `livraisonEnvoyeeLe?` (courriels envoyés après le paiement, #154) |

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ecrirePanierInvite,
+  fusionDejaFaite,
+  lireJetonPanier,
   lirePanierInvite,
   MAX_LIGNES_INVITE,
   quantiteApresFusion,
@@ -22,12 +24,12 @@ describe("lirePanierInvite", () => {
     expect(lirePanierInvite(valeur)).toEqual([]);
   });
 
-  it("ignore les lignes invalides ou en double (témoin modifié)", () => {
+  it("ignore les lignes invalides ou en double (témoin modifié), plafonne les quantités", () => {
     const valeur = JSON.stringify([
       ["ok", 2],
       ["ok", 5], // double
       ["zero", 0],
-      ["trop", QUANTITE_MAX_LIGNE + 1],
+      ["trop", QUANTITE_MAX_LIGNE + 1], // ramenée au maximum (revue #161)
       ["decimal", 1.5],
       ["texte", "3"],
       ["a b", 1], // caractères interdits
@@ -38,6 +40,7 @@ describe("lirePanierInvite", () => {
     ]);
     expect(lirePanierInvite(valeur)).toEqual([
       { produitId: "ok", quantite: 2 },
+      { produitId: "trop", quantite: QUANTITE_MAX_LIGNE },
       { produitId: "dernier", quantite: 1 },
     ]);
   });
@@ -110,5 +113,27 @@ describe("quantiteApresFusion", () => {
   it("ne réduit jamais la quantité déjà dans le compte", () => {
     expect(quantiteApresFusion(enStock(3), 5, 2)).toBeNull();
     expect(quantiteApresFusion(enStock(3), 3, 2)).toBeNull();
+  });
+});
+
+describe("jeton du panier d'invité (revue #161)", () => {
+  const jeton = "3f2b8c1e-9a4d-4b7e-8f21-0c5d6e7f8a9b";
+
+  it("lireJetonPanier : UUID gardé, valeur absente ou modifiée → null", () => {
+    expect(lireJetonPanier(jeton)).toBe(jeton);
+    for (const valeur of [undefined, "", "pas-un-jeton", `${jeton}x`, jeton.toUpperCase()]) {
+      expect(lireJetonPanier(valeur)).toBeNull();
+    }
+  });
+
+  it("fusionDejaFaite : même jeton → déjà fusionné (2e onglet, 2e requête)", () => {
+    expect(fusionDejaFaite(jeton, jeton)).toBe(true);
+  });
+
+  it("fusionDejaFaite : autre panier d'invité, première fusion ou témoin sans jeton → fusion", () => {
+    expect(fusionDejaFaite("11111111-2222-4333-8444-555555555555", jeton)).toBe(false);
+    expect(fusionDejaFaite(null, jeton)).toBe(false);
+    expect(fusionDejaFaite(null, null)).toBe(false);
+    expect(fusionDejaFaite(jeton, null)).toBe(false);
   });
 });
