@@ -201,4 +201,14 @@ describe("validerImage (#45)", () => {
       erreur: "La photo ne doit pas dépasser 4 Mo.",
     });
   });
+
+  it("laisse de la marge sous la limite de requête de Vercel (revue #155)", () => {
+    // Vercel refuse les requêtes de plus de 4,5 Mo (photo + autres champs + en-têtes multipart),
+    // avant que l'action puisse répondre. Marge de 256 Kio pour les autres champs (description de
+    // 2000 caractères, jusqu'à 4 octets chacun, etc.). Monter TAILLE_MAX_IMAGE au-delà fait échouer
+    // ce test au lieu d'un envoi refusé en production.
+    const LIMITE_REQUETE_VERCEL = 4_500_000;
+    const MARGE_AUTRES_CHAMPS = 256 * 1024;
+    expect(TAILLE_MAX_IMAGE + MARGE_AUTRES_CHAMPS).toBeLessThanOrEqual(LIMITE_REQUETE_VERCEL);
+  });
 });

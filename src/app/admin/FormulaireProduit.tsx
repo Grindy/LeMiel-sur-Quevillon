@@ -31,6 +31,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
   return (
     <Formulaire
       action={enModification ? modifierProduit : creerProduit}
+      aideEchec="Si vous avez joint une photo, elle est peut-être trop lourde (4 Mo au plus)."
       className="bloc-ambre formulaire-produit"
     >
       {produit && <input type="hidden" name="produitId" value={produit.id} />}
