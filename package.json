@@ -14,6 +14,7 @@
     "stripe:essai": "tsx --conditions=react-server scripts/essai-stripe.ts",
     "stripe:ecouter": "tsx --conditions=react-server scripts/ecouter-stripe.ts",
     "stripe:declencher": "tsx --conditions=react-server scripts/declencher-stripe.ts",
+    "stripe:essai-echec": "tsx --conditions=react-server scripts/essai-echec-abonnement.ts",
     "stripe:prix-amis": "tsx --conditions=react-server scripts/creer-prix-amis.ts",
     "stripe:taxes": "tsx --conditions=react-server scripts/creer-taxes-stripe.ts",
     "stripe:portail": "tsx --conditions=react-server scripts/configurer-portail-stripe.ts"

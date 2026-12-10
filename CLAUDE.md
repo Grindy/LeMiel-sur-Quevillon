@@ -18,6 +18,7 @@ npm run courriel:essai -- --recu             # envoie un reçu de commande de d�
 npm run stripe:essai         # vérifie la clé de test de Stripe (lecture du solde, rien n'est créé)
 npm run stripe:ecouter       # Stripe CLI avec la clé de .env (même compte que le code) : relaie les événements de la section 3.5 vers /api/webhooks/stripe (liste dans scripts/ecouter-stripe.ts)
 npm run stripe:declencher -- checkout.session.completed   # Stripe CLI : déclenche un événement de test dans le compte de la clé de .env
+npm run stripe:essai-echec -- creer test@exemple.com   # scénario de renouvellement refusé (carte 0341, Test Clock, #85) : creer, refuser, avancer, reparer, etat, nettoyer (docs/stripe.md)
 npm run stripe:prix-amis     # crée (une seule fois) le produit et le prix « Amis du Rûcher » (3,00 $ CAD/mois) et affiche STRIPE_PRICE_AMIS
 npm run stripe:taxes         # crée (une seule fois) les taux TPS 5 % et TVQ 9,975 % de l'abonnement et affiche STRIPE_TAXE_TPS et STRIPE_TAXE_TVQ
 npm run stripe:portail       # crée ou met à jour la configuration du portail client (carte, annulation en fin de période, factures) et affiche STRIPE_PORTAIL_CONFIG
