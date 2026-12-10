@@ -85,7 +85,7 @@ Vercel → projet → **Settings → Environment Variables**. Chaque variable a 
 | `COURRIEL_LIVRAISON` | adresse réelle du bénévole livreur (**obligatoire**, #73) | adresse de test de l'équipe |
 | `COURRIEL_EXPEDITEUR` | « LeMiel-sur-Quévillon <adresse> », adresse sur le **domaine vérifié** dans Resend (**obligatoire** : par défaut `onboarding@resend.dev`, qui n'envoie qu'au propriétaire du compte Resend) | facultatif |
 
-Les courriels partent **après** le traitement du paiement : si `RESEND_API_KEY`, `COURRIEL_LIVRAISON` ou `COURRIEL_EXPEDITEUR` manque, le paiement réussit quand même, l'erreur n'est que journalisée et **le courriel n'est jamais renvoyé**. Sans copie, le bénévole ne sait pas qu'il doit livrer : d'où la vérification de l'étape 9.
+Les courriels partent **après** le traitement du paiement : si `RESEND_API_KEY`, `COURRIEL_LIVRAISON` ou `COURRIEL_EXPEDITEUR` manque, le paiement réussit quand même, l'erreur est journalisée et la commande apparaît dans **« Courriels non envoyés »** de `/admin` (5 minutes après le paiement), d'où l'administrateur peut la **renvoyer** une fois la variable corrigée (#154). Sans copie, le bénévole ne sait pas qu'il doit livrer : d'où la vérification de l'étape 9.
 
 - [ ] Ajouter ou modifier chaque variable avec la **bonne portée**. Cocher *Sensitive* pour `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `RESEND_API_KEY`.
 - [ ] Vérifier que `RESEND_API_KEY`, `COURRIEL_LIVRAISON` et `COURRIEL_EXPEDITEUR` sont bien définies en **Production**.
@@ -110,7 +110,7 @@ Le compte Vercel du projet est celui de Mathieu : ces étapes se font avec lui o
 
 - [ ] Sur le site officiel, avec un vrai compte : acheter le produit le moins cher avec une vraie carte.
 - [ ] Vérifier : page de paiement de Stripe au nom de LeMiel-sur-Quévillon, total identique au récapitulatif, retour sur la page de confirmation, commande payée dans « Mon compte », reçu par courriel.
-- [ ] Vérifier avec le bénévole livreur qu'il a reçu la **copie de la commande** (sujet « Commande n° … à livrer », à l'adresse de `COURRIEL_LIVRAISON`). Sinon : logs de Vercel (erreur « COURRIEL_LIVRAISON est manquante », « RESEND_API_KEY est manquante » ou « Échec de l'envoi du courriel »), corriger la variable, redéployer et refaire un achat (le courriel de cette commande n'est pas renvoyé).
+- [ ] Vérifier avec le bénévole livreur qu'il a reçu la **copie de la commande** (sujet « Commande n° … à livrer », à l'adresse de `COURRIEL_LIVRAISON`). Sinon : logs de Vercel (erreur « COURRIEL_LIVRAISON est manquante », « RESEND_API_KEY est manquante » ou « Échec de l'envoi du courriel »), corriger la variable, redéployer, puis cliquer sur **Renvoyer** pour cette commande dans « Courriels non envoyés » de `/admin` (#154).
 - [ ] Rembourser ce paiement dans Stripe (Payments → le paiement → Refund). La commande doit passer à `REMBOURSEE` (RM-04, webhook `charge.refunded`) et ne plus être comptée dans les ventes.
 
 ## Hors de ce guide (à prévoir aussi pour la production)

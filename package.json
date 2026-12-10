@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "courriel:essai": "tsx --conditions=react-server scripts/essai-courriel.ts",
     "admin:promouvoir": "tsx --conditions=react-server scripts/promouvoir-admin.ts",
+    "essai:concurrence": "tsx --conditions=react-server scripts/essai-concurrence.ts",
     "stripe:essai": "tsx --conditions=react-server scripts/essai-stripe.ts",
     "stripe:ecouter": "tsx --conditions=react-server scripts/ecouter-stripe.ts",
     "stripe:declencher": "tsx --conditions=react-server scripts/declencher-stripe.ts",

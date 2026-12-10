@@ -44,6 +44,7 @@ classDiagram
     -String id
     -String utilisateurId
     -String? codePromoId
+    -String? jetonInviteFusionne
     -DateTime creeLe
     -DateTime modifieLe
     +prixTotalEnCents() Int
@@ -104,6 +105,8 @@ classDiagram
     -DateTime expireLe
     -DateTime? payeeLe
     -DateTime creeLe
+    -DateTime? recuEnvoyeLe
+    -DateTime? livraisonEnvoyeeLe
     +calculerTotaux() void
     +marquerPayee() void
     +annuler() void

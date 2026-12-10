@@ -9,7 +9,12 @@ export default defineConfig({
     path: "prisma/migrations",
     seed: "tsx prisma/seed.ts",
   },
+  // Adresse utilisée seulement par la ligne de commande (migrate, studio); le site se connecte par
+  // src/lib/prisma.ts avec DATABASE_URL (pooler). Les migrations passent par l'adresse DIRECTE de
+  // Neon (sans « -pooler ») : à travers le pooler, le verrou de migration de Prisma
+  // (pg_advisory_lock) peut rester pris par une connexion du pooler et bloquer les migrations
+  // suivantes. DATABASE_URL en secours si DATABASE_URL_UNPOOLED n'est pas définie.
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: process.env["DATABASE_URL_UNPOOLED"] || process.env["DATABASE_URL"],
   },
 });
