@@ -8,6 +8,7 @@ import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
 import {
   abonnementDeFacture,
+  avisEchecPaiement,
   decisionEnregistrement,
   graceAFixer,
   donneesAbonnement,
@@ -23,17 +24,18 @@ import { prisma } from "@/lib/prisma";
 import { analyserRemboursement } from "@/lib/remboursement";
 import { libererReservation, reserverDeNouveau } from "@/lib/services/reservation";
 import { stripe } from "@/lib/stripe";
+import { genererAvisEchecPaiement } from "@/lib/courriels/echec-paiement";
 
 export type GestionnaireStripe = Gestionnaire<Stripe.Event, Prisma.TransactionClient>;
 
 // Un gestionnaire par type d'événement de la section 3.5 du cahier. Il ne fait que le travail de BD
 // avec ctx.tx; les courriels passent par ctx.apres(). Ajouter le type aussi à la liste de
 // scripts/ecouter-stripe.ts.
-// À venir : invoice.payment_failed (#83).
 const gestionnaires: Partial<Record<Stripe.Event.Type, GestionnaireStripe>> = {
   "checkout.session.completed": traiterSessionTerminee,
   "checkout.session.expired": traiterSessionExpiree,
   "invoice.paid": traiterFacturePayee,
+  "invoice.payment_failed": traiterFactureRefusee,
   "customer.subscription.updated": traiterAbonnementModifie,
   "customer.subscription.deleted": traiterAbonnementModifie,
   "charge.refunded": traiterRemboursement,
@@ -109,6 +111,35 @@ async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: Conte
   });
 }
 
+// Paiement mensuel refusé (US-13, #83, UC-08 5a) : l'abonnement est relu chez Stripe (past_due →
+// EN_RETARD) et sa grâce de 7 jours commence (graceAFixer, RM-05), si customer.subscription.updated
+// ne l'a pas déjà fait. Au premier refus d'un renouvellement seulement (avisEchecPaiement), le client
+// reçoit un avis avec la fin de la grâce. Les relances de Stripe (#84) refont cet événement sans
+// nouvel avis; un paiement réussi (invoice.paid) remet l'abonnement ACTIF et efface la grâce; après
+// le dernier essai, Stripe annule l'abonnement (customer.subscription.deleted → ANNULE).
+async function traiterFactureRefusee(evenement: Stripe.Event, { tx, apres }: ContexteEvenement<Prisma.TransactionClient>) {
+  const facture = evenement.data.object as Stripe.Invoice;
+  const abonnementId = abonnementDeFacture(facture);
+  if (!abonnementId) return; // facture qui ne vient pas d'un abonnement
+
+  const enregistre = await synchroniserAbonnement(tx, abonnementId);
+  if (!enregistre) return;
+
+  const { utilisateur, donnees, graceJusquA } = enregistre;
+  if (!avisEchecPaiement(facture, donnees.statut)) return;
+  // Compte supprimé (US-28) : son abonnement a été annulé, mais on suit la même règle que le reçu
+  const courriel = utilisateur.anonymiseLe ? facture.customer_email : utilisateur.courriel;
+  if (!courriel) return;
+
+  const avis = genererAvisEchecPaiement(
+    { totalEnCents: facture.amount_due, graceJusquA, urlFacture: facture.hosted_invoice_url ?? null },
+    { prenom: utilisateur.prenom, courriel },
+  );
+  apres(async () => {
+    await envoyerCourriel({ a: courriel, ...avis, cleIdempotence: `echec-abonnement-${facture.id}` });
+  });
+}
+
 // Abonnement modifié ou terminé chez Stripe (US-12, #82) :
 // - customer.subscription.updated : annulation demandée dans le portail (annuleFinPeriode, RM-09 :
 //   le client reste Ami du Rûcher jusqu'à la fin de la période payée) ou reprise de l'abonnement,
@@ -130,7 +161,11 @@ async function traiterAbonnementModifie(evenement: Stripe.Event, { tx }: Context
 async function synchroniserAbonnement(
   tx: Prisma.TransactionClient,
   abonnementId: string,
-): Promise<{ utilisateur: { id: string; prenom: string; courriel: string; anonymiseLe: Date | null }; donnees: DonneesAbonnement } | null> {
+): Promise<{
+  utilisateur: { id: string; prenom: string; courriel: string; anonymiseLe: Date | null };
+  donnees: DonneesAbonnement;
+  graceJusquA: Date | null; // valeur enregistrée (fixée par cet événement ou un précédent)
+} | null> {
   // Appel à Stripe dans la transaction : traiterEvenementStripe lui donne un délai plus long que les
   // 5 s par défaut de Prisma (revue #157)
   const abonnement = await stripe().subscriptions.retrieve(abonnementId);
@@ -172,14 +207,15 @@ async function synchroniserAbonnement(
   const grace = graceAFixer(existant, donnees);
   if (grace) donnees.graceJusquA = grace;
 
-  await tx.abonnement.upsert({
+  const ligne = await tx.abonnement.upsert({
     where: { utilisateurId: utilisateur.id },
     create: { utilisateurId: utilisateur.id, ...donnees },
     // graceJusquA n'est effacée que si l'abonnement est ACTIF (donneesAbonnement) et n'est fixée
     // qu'au premier passage à EN_RETARD (graceAFixer); sinon elle n'est pas touchée
     update: donnees,
+    select: { graceJusquA: true },
   });
-  return { utilisateur, donnees };
+  return { utilisateur, donnees, graceJusquA: ligne.graceJusquA };
 }
 
 // Session de paiement expirée (RM-02, #64) : 30 min sans paiement, ou session expirée par le site

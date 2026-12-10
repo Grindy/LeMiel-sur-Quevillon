@@ -23,6 +23,7 @@ export type AbonnementLu = {
 export type FactureLue = {
   billing_reason: string | null;
   total: number;
+  attempt_count: number; // essais de paiement faits (1 au premier refus, puis à chaque relance)
   parent: { subscription_details: { subscription: string | { id: string } } | null } | null;
 };
 
@@ -115,6 +116,18 @@ export function graceAFixer(
   const memeAbonnement = existant?.stripeSubscriptionId === entrant.stripeSubscriptionId;
   if (memeAbonnement && existant?.graceJusquA) return undefined;
   return new Date(maintenant.getTime() + DUREE_GRACE_MS);
+}
+
+// Avis d'échec de paiement (US-13, #83) : envoyé au PREMIER refus d'un renouvellement mensuel
+// (subscription_cycle, attempt_count 1) d'un abonnement maintenant EN_RETARD. Les relances de Stripe
+// (Smart Retries, #84) refont invoice.payment_failed jusqu'à 8 fois en une semaine : un seul avis par
+// facture. Un premier paiement refusé (subscription_create) n'envoie rien : le client est encore sur
+// la page de paiement de Stripe, qui affiche le refus, et il n'est pas encore abonné.
+export function avisEchecPaiement(
+  facture: Pick<FactureLue, "billing_reason" | "attempt_count">,
+  statut: StatutAbonnement,
+): boolean {
+  return facture.billing_reason === "subscription_cycle" && facture.attempt_count === 1 && statut === "EN_RETARD";
 }
 
 // Abonnement d'une facture (null pour une facture qui ne vient pas d'un abonnement).
