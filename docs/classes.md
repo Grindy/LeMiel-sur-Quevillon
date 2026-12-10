@@ -44,6 +44,7 @@ classDiagram
     -String id
     -String utilisateurId
     -String? codePromoId
+    -String? jetonInviteFusionne
     -DateTime creeLe
     -DateTime modifieLe
     +prixTotalEnCents() Int
