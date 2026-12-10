@@ -36,6 +36,7 @@ const CODE_POSTAL = "J0Y 1X0";
 
 async function viderLaBase() {
   await prisma.evenementWebhook.deleteMany();
+  await prisma.paiementAbonnement.deleteMany();
   await prisma.ligneCommande.deleteMany();
   await prisma.commande.deleteMany();
   await prisma.produitPanier.deleteMany();

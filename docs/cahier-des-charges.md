@@ -543,7 +543,7 @@ Les **Must** (US-01 à US-13, US-24 et US-25) représentent environ 60 % de l'ef
 | RM-14 | Un même événement Stripe (webhook) n'est traité qu'une seule fois. | Table `EvenementWebhook` |
 | RM-15 | Une commande est marquée payée uniquement à la réception d'un webhook dont la signature est valide. | Route Handler webhook |
 | RM-16 | Un produit non taxable (produit d'épicerie) a toujours une TPS et une TVQ de 0,00 $. | Fonction de calcul testée |
-| RM-17 | Aucune taxe n'est perçue tant que les ventes brutes payées de l'année civile (1er janvier au 31 décembre, heure du Québec), en incluant la commande en cours, ne dépassent pas 30 000 $ : les taxes s'appliquent à toute la commande dès que ce total atteint 30 000,01 $. Les ventes brutes sont le sous-total moins le rabais des commandes payées, avant taxes ; les paiements d'abonnement seront ajoutés plus tard (#111). Le seuil est défini dans la variable d'environnement `SEUIL_TAXES_CENTS` (30 000 $ par défaut). Simplification retenue pour le projet : la loi se base plutôt sur les trimestres civils et exige l'inscription aux fichiers de la TPS et de la TVQ. | Fonction de calcul testée |
+| RM-17 | Aucune taxe n'est perçue tant que les ventes brutes payées de l'année civile (1er janvier au 31 décembre, heure du Québec), en incluant la commande en cours, ne dépassent pas 30 000 $ : les taxes s'appliquent à toute la commande dès que ce total atteint 30 000,01 $. Les ventes brutes sont le sous-total moins le rabais des commandes payées, avant taxes, plus les paiements d'abonnement « Amis du Rûcher » de l'année, avant taxes (#111, table `PaiementAbonnement` alimentée par le webhook `invoice.paid`). Le seuil est défini dans la variable d'environnement `SEUIL_TAXES_CENTS` (30 000 $ par défaut). Simplification retenue pour le projet : la loi se base plutôt sur les trimestres civils et exige l'inscription aux fichiers de la TPS et de la TVQ. | Fonction de calcul testée |
 
 ---
 
@@ -581,6 +581,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | LigneCommande | `id`, `commandeId`, `produitId`, `quantite`, `prixUnitaireEnCents`, `nomProduit`, `formatProduit`, `saison`, `annee`, `statutTaxe`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents` |
 | CodePromo | `id`, `code` (unique), `pourcentage`, `expireLe`, `utilisationsMax?`, `utilisations`, `reserveAmis`, `actif`, `creeLe` |
 | Abonnement | `id`, `utilisateurId` (unique), `stripeSubscriptionId` (unique), `stripePriceId`, `statut: StatutAbonnement`, `finPeriodeCourante`, `annuleFinPeriode`, `graceJusquA?`, `creeLe`, `modifieLe` |
+| PaiementAbonnement | `id`, `stripeInvoiceId` (unique), `stripeSubscriptionId`, `montantEnCents` (avant taxes), `payeLe`, `creeLe` |
 | EvenementWebhook | `id` (identifiant de l'événement Stripe), `type`, `recuLe` |
 | LimiteRequete | `cle` (« action:utilisateurId ») + `fenetre` (début de la minute) (clé composée), `compte` |
 
@@ -600,6 +601,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | CodePromo — Commande | Un code promo est appliqué à 0..* commandes ; une commande utilise 0..1 code promo. |
 | CodePromo — Panier | Un code promo est appliqué à 0..* paniers ; un panier a 0..1 code promo appliqué (recopié dans la commande au paiement). |
 
+`PaiementAbonnement` n'a aucune relation : c'est le registre des paiements d'abonnement reçus (`invoice.paid`), comptés dans les ventes de l'année du seuil de taxes (RM-17) même si le compte est supprimé.
 `EvenementWebhook` n'a aucune relation : c'est un registre des événements Stripe déjà traités.
 `LimiteRequete` n'a aucune relation : c'est un compteur des requêtes sensibles par action, utilisateur et minute (ENF-04).
 

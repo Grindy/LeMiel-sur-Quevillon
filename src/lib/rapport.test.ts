@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construireRapport, validerAnneeRapport, type LigneVendue } from "@/lib/rapport";
+import { construireRapport, etatSeuil, validerAnneeRapport, type LigneVendue } from "@/lib/rapport";
 
 describe("validerAnneeRapport (US-16)", () => {
   it("accepte l'année courante et une année passée à partir de 2026", () => {
@@ -104,5 +104,24 @@ describe("construireRapport (US-16)", () => {
       tpsEnCents: 160,
       tvqEnCents: 319,
     });
+  });
+});
+
+describe("etatSeuil (RM-17, #111)", () => {
+  it("sous le seuil : montant qui reste avant les taxes", () => {
+    expect(etatSeuil(1_000_000, 3_000_000)).toEqual({
+      ventesEnCents: 1_000_000,
+      seuilEnCents: 3_000_000,
+      depasse: false,
+      resteEnCents: 2_000_000,
+    });
+  });
+
+  it("exactement au seuil : pas encore dépassé (30 000,00 $ → pas de taxes)", () => {
+    expect(etatSeuil(3_000_000, 3_000_000)).toMatchObject({ depasse: false, resteEnCents: 0 });
+  });
+
+  it("au-dessus du seuil : dépassé, plus rien ne reste", () => {
+    expect(etatSeuil(3_000_001, 3_000_000)).toMatchObject({ depasse: true, resteEnCents: 0 });
   });
 });

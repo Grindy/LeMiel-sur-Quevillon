@@ -7,14 +7,14 @@ import CommunicationAmis from "./CommunicationAmis";
 import CourrielsNonEnvoyes from "./CourrielsNonEnvoyes";
 import RapportVentes from "./RapportVentes";
 import TableauDeBord from "./TableauDeBord";
-import { validerAnneeRapport } from "@/lib/rapport";
+import { etatSeuil, validerAnneeRapport } from "@/lib/rapport";
 import { exigerAdministrateur } from "@/lib/session";
 import { listerCodesPromo } from "@/lib/services/codes-promo";
 import { listerCodesProposables, listerDestinataires } from "@/lib/services/communications";
 import { listerCourrielsNonEnvoyes } from "@/lib/services/courriels-commande";
 import { listerProduitsAdmin } from "@/lib/services/produits";
-import { rapportVentesAnnee } from "@/lib/services/ventes";
-import { anneeCivile } from "@/lib/taxes";
+import { abonnementsAnnee, rapportVentesAnnee, ventesBrutesAnnee } from "@/lib/services/ventes";
+import { anneeCivile, lireSeuilTaxes } from "@/lib/taxes";
 
 export const metadata: Metadata = {
   title: "Administration | LeMiel-sur-Quévillon",
@@ -39,9 +39,13 @@ export default async function Admin({ searchParams }: AdminProps) {
   const saisie = typeof parametre === "string" ? parametre : undefined;
   const validation = validerAnneeRapport(saisie ?? String(anneeCourante), anneeCourante);
 
-  const [produits, rapport, courrielsNonEnvoyes, codesPromo, destinataires, codesProposables] = await Promise.all([
+  const [produits, rapport, abonnements, ventesSeuil, courrielsNonEnvoyes, codesPromo, destinataires, codesProposables] =
+    await Promise.all([
     listerProduitsAdmin(),
     validation.ok ? rapportVentesAnnee(validation.annee) : null,
+    validation.ok ? abonnementsAnnee(validation.annee) : null,
+    // Même total que celui du calcul des taxes du panier et de la commande (RM-17, #111)
+    validation.ok ? ventesBrutesAnnee(validation.annee) : null,
     listerCourrielsNonEnvoyes(),
     listerCodesPromo(),
     listerDestinataires(maintenant),
@@ -89,8 +93,14 @@ export default async function Admin({ searchParams }: AdminProps) {
             {!validation.ok && <BoiteMessages etat={{ ok: false, message: validation.message }} />}
           </Form>
           <div className="accueil-boite zone-rapport">
-            {validation.ok && rapport ? (
-              <RapportVentes annee={validation.annee} rapport={rapport} />
+            {validation.ok && rapport && abonnements && ventesSeuil !== null ? (
+              <RapportVentes
+                annee={validation.annee}
+                enCours={validation.annee === anneeCourante}
+                rapport={rapport}
+                abonnements={abonnements}
+                seuil={etatSeuil(ventesSeuil, lireSeuilTaxes())}
+              />
             ) : (
               <p>Choisissez une année pour afficher le rapport des ventes.</p>
             )}

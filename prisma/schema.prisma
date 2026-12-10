@@ -246,6 +246,20 @@ model Abonnement {
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
 }
 
+// Paiements d'abonnement reçus (#111), enregistrés par le webhook invoice.paid : comptés dans les
+// ventes de l'année civile du seuil de taxes (RM-17). Une ligne par facture Stripe payée. Pas de
+// relation : la vente reste comptée si le compte est supprimé ou l'abonnement remplacé.
+model PaiementAbonnement {
+  id                   String   @id @default(cuid())
+  stripeInvoiceId      String   @unique // in_... : une facture rejouée n'est comptée qu'une fois
+  stripeSubscriptionId String
+  montantEnCents       Int // avant taxes, après rabais (comme les ventes des commandes)
+  payeLe               DateTime
+  creeLe               DateTime @default(now())
+
+  @@index([payeLe])
+}
+
 // ─── Webhooks ────────────────────────────────────────────────────────────────
 
 // Idempotence : un événement Stripe n'est traité qu'une fois (RM-14)

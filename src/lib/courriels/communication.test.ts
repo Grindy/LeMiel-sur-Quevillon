@@ -18,6 +18,9 @@ describe("genererCommunication (US-18, #98)", () => {
     expect(html).toContain("<p style=\"margin:0 0 16px;\">Le miel est prêt.</p>");
     expect(html).toContain(`href="${url}"`);
     expect(texte).toContain("Envoyé à jimmy@exemple.com");
+    // Adresse postale de l'expéditeur : exigée par la Loi canadienne anti-pourriel
+    expect(texte).toContain("123 rue Quévillon, Lebel-sur-Quévillon (Québec)");
+    expect(html).toContain("123 rue Quévillon, Lebel-sur-Quévillon (Québec)");
     expect(texte).not.toContain("code promo");
   });
 

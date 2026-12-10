@@ -158,6 +158,15 @@ classDiagram
     +donneAcces() Boolean
   }
 
+  class PaiementAbonnement {
+    -String id
+    -String stripeInvoiceId
+    -String stripeSubscriptionId
+    -int montantEnCents
+    -DateTime payeLe
+    -DateTime creeLe
+  }
+
   class EvenementWebhook {
     -String id
     -String type
@@ -226,6 +235,8 @@ classDiagram
   CodePromo "0..1" <-- "0..*" Commande : 0..1 — 0..*
   CodePromo "0..1" <-- "0..*" Panier : 0..1 — 0..*
 ```
+
+`PaiementAbonnement` n'a pas de relation : c'est le registre des paiements d'abonnement reçus par le webhook `invoice.paid` (une ligne par facture Stripe), comptés dans les ventes de l'année du seuil de taxes (RM-17, #111), même après la suppression du compte.
 
 `EvenementWebhook` n'a pas de relation : c'est un registre des événements Stripe déjà traités (RM-14).
 

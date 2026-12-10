@@ -46,7 +46,7 @@ export function refusAbonnement(params: {
 // Aucun taux sous le seuil de 30 000 $. Au-dessus, les deux sont obligatoires : on refuse plutôt
 // que d'abonner le client sans les taxes.
 // Les taux sont fixés à la création de l'abonnement; les renouvellements ne recalculent pas le
-// seuil (les paiements d'abonnement ne sont pas encore comptés dans les ventes, #111).
+// seuil. Les paiements d'abonnement comptent toutefois dans les ventes de l'année (#111).
 export function tauxTaxesAbonnement(
   percevoirTaxes: boolean,
   env: { tps?: string; tvq?: string } = { tps: process.env.STRIPE_TAXE_TPS, tvq: process.env.STRIPE_TAXE_TVQ },

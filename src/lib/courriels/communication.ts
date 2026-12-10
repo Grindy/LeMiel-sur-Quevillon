@@ -52,7 +52,7 @@ export function genererCommunication(
     raison,
     `${desabonnement} ${urlPreferences}`,
     "",
-    `${ORGANISME.nom} · ${ORGANISME.ville}`,
+    `${ORGANISME.nom} · ${ORGANISME.adresse}, ${ORGANISME.ville}`,
     piedDePage,
   ].join("\n");
 
@@ -94,7 +94,7 @@ export function genererCommunication(
       <tr><td style="background:${COULEURS.miel};padding:12px 24px;font-size:12px;text-align:center;">
         ${e(raison)}<br>
         ${e(desabonnement)} <a href="${e(urlPreferences)}" style="color:${COULEURS.encre};">gérer mes communications</a>.<br><br>
-        ${e(ORGANISME.nom)} · ${e(ORGANISME.ville)}<br>
+        ${e(ORGANISME.nom)} · ${e(ORGANISME.adresse)}, ${e(ORGANISME.ville)}<br>
         ${e(piedDePage)}
       </td></tr>
     </table>

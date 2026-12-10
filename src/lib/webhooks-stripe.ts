@@ -12,6 +12,7 @@ import {
   decisionEnregistrement,
   graceAFixer,
   donneesAbonnement,
+  paiementAbonnement,
   recuAbonnement,
   type DonneesAbonnement,
 } from "@/lib/abonnement-stripe";
@@ -71,10 +72,22 @@ async function traiterSessionAbonnement(
 // est envoyé à chaque paiement (variante de bienvenue au premier); les reçus de Stripe restent
 // désactivés : un seul reçu par paiement (docs/stripe.md, section 7). Rejoué par Stripe, l'événement
 // n'est pas retraité (RM-14), et la clé d'idempotence de Resend bloque un 2e envoi pendant 24 h.
+// Le paiement est aussi ajouté aux ventes de l'année du seuil de taxes (RM-17, #111), avant la
+// relecture de l'abonnement : il compte même si l'utilisateur est introuvable ou l'abonnement ignoré.
 async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: ContexteEvenement<Prisma.TransactionClient>) {
   const facture = evenement.data.object as Stripe.Invoice;
   const abonnementId = abonnementDeFacture(facture);
   if (!abonnementId) return; // facture qui ne vient pas d'un abonnement
+
+  const paiement = paiementAbonnement(facture, evenement.created);
+  if (paiement) {
+    // Une ligne par facture : un événement rejoué sous un autre identifiant ne compte pas deux fois
+    await tx.paiementAbonnement.upsert({
+      where: { stripeInvoiceId: paiement.stripeInvoiceId },
+      create: paiement,
+      update: {},
+    });
+  }
 
   const enregistre = await synchroniserAbonnement(tx, abonnementId);
   if (!enregistre) return;
