@@ -81,6 +81,12 @@ export async function anonymiserUtilisateur(cle: { id: string } | { clerkId: str
 
     await tx.adresse.deleteMany({ where: { utilisateurId } });
     await tx.panier.deleteMany({ where: { utilisateurId } }); // ses lignes suivent (onDelete: Cascade)
+    // Abonnement annulé chez Stripe (supprimerMesDonnees, #96; suppression du client Stripe pour le
+    // webhook user.deleted de Clerk) : la ligne le reflète tout de suite, sans attendre #82
+    await tx.abonnement.updateMany({
+      where: { utilisateurId, statut: { not: "ANNULE" } },
+      data: { statut: "ANNULE", annuleFinPeriode: false, graceJusquA: null },
+    });
     return true;
   });
   // Après la transaction (appel réseau) : le client Stripe garde sinon le nom et le courriel réels

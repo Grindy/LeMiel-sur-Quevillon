@@ -14,7 +14,7 @@ import {
 } from "@/lib/abonnement-checkout";
 import { prisma } from "@/lib/prisma";
 import { adresseRetourPortail, MESSAGE_AUCUN_ABONNEMENT } from "@/lib/portail";
-import { clientStripeExistant, obtenirClientStripe } from "@/lib/services/client-stripe";
+import { clientStripeExistant, expirerSessionsAbonnementOuvertes, obtenirClientStripe } from "@/lib/services/client-stripe";
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
 import { stripe } from "@/lib/stripe";
 import { anneeCivile, doitPercevoirTaxes } from "@/lib/taxes";
@@ -155,23 +155,6 @@ async function annulerAbonnementsIncomplets(abonnements: { id: string; status: s
           await stripe().subscriptions.cancel(a.id);
         } catch (erreur) {
           console.error(`Abonnement Stripe incomplet ${a.id} non annulé :`, erreur);
-        }
-      }),
-  );
-}
-
-// Expire les sessions Checkout d'abonnement encore ouvertes du client. Une erreur (session payée ou
-// expirée entre-temps) est seulement journalisée : la vérification de l'étape 2 reste le filet.
-async function expirerSessionsAbonnementOuvertes(clientStripeId: string): Promise<void> {
-  const ouvertes = await stripe().checkout.sessions.list({ customer: clientStripeId, status: "open", limit: 20 });
-  await Promise.all(
-    ouvertes.data
-      .filter((session) => session.mode === "subscription")
-      .map(async (session) => {
-        try {
-          await stripe().checkout.sessions.expire(session.id);
-        } catch (erreur) {
-          console.error(`Session d'abonnement Stripe ${session.id} non expirée :`, erreur);
         }
       }),
   );
