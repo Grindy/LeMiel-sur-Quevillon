@@ -140,7 +140,7 @@ Procédure, en **mode test** :
 4. Enregistrer (**Save**).
 5. **Revenue recovery** → **Emails** ([lien direct](https://dashboard.stripe.com/test/revenue_recovery/emails)) : désactiver **Send emails when card payments fail**, puis enregistrer.
 
-Les libellés exacts du tableau de bord peuvent changer : se fier au sens de chaque réglage. Le scénario complet (carte `4000 0000 0000 0341`, horloge de test pour avancer le temps : échec, grâce de 7 jours, puis annulation) est vérifié par #85.
+Les libellés exacts du tableau de bord peuvent changer : se fier au sens de chaque réglage. Le scénario complet (carte `4000 0000 0000 0341`, horloge de test pour avancer le temps : échec, grâce de 7 jours, puis annulation) est vérifié par #85 : voir « Renouvellement refusé » dans « Tester un paiement ».
 
 ## 7. Reçus : envoyés par le site seulement (#79)
 
@@ -176,6 +176,20 @@ Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'
 Abonnement (#78) : se connecter avec un compte qui n'est pas abonné, aller sur `/amis-du-rucher` et cliquer sur « Je m'abonne! ». La page de Stripe affiche 3,00 $ par mois (3,45 $ avec `SEUIL_TAXES_CENTS=0` : TPS 0,15 $ et TVQ 0,30 $). Retour sur `/amis-du-rucher?abonnement=succes` ou `?abonnement=abandon`. Avec `npm run stripe:ecouter` lancé, les webhooks `checkout.session.completed` et `invoice.paid` (#79) enregistrent l'abonnement `ACTIF` dans la BD (table `Abonnement`, fin de période dans un mois) et le reçu de bienvenue est envoyé (affiché dans la console sans `RESEND_API_KEY`); aucun reçu de Stripe ne doit arriver (section 7). La page affiche ensuite « Gérer mon abonnement ».
 
 Gérer l'abonnement (#81, #82) : cliquer sur « Gérer mon abonnement » (`/amis-du-rucher` ou `/compte`) ouvre le portail de Stripe en français. Y annuler l'abonnement : au retour, la ligne `Abonnement` a `annuleFinPeriode` à vrai (webhook `customer.subscription.updated`) et le client reste Ami du Rûcher. Reprendre l'abonnement dans le portail remet `annuleFinPeriode` à faux. Pour voir la fin de l'abonnement sans attendre un mois : Stripe → l'abonnement → **Cancel subscription** → **Immediately** : le webhook `customer.subscription.deleted` passe la ligne à `ANNULE` et la page affiche de nouveau « Je m'abonne! ».
+
+Renouvellement refusé (US-13, #83, #85) : `npm run stripe:essai-echec` fait le scénario avec une horloge de test (Test Clock) de Stripe, qui fait avancer le temps d'un client sans attendre un mois. Préalables : `npm run dev` et `npm run stripe:ecouter` ouverts, et un **compte de test** créé sur le site (ex. `test+clerk_test@exemple.com`, code `424242`), qui n'a jamais rien acheté ni d'abonnement : le script refuse un compte abonné ou qui a déjà un client Stripe, pour ne jamais remplacer un vrai abonnement ni perdre le lien vers un vrai client. Un essai en cours doit être nettoyé (`nettoyer`) avant d'en créer un autre. Une étape à la fois, en regardant la console de `npm run dev` et `/compte` entre chaque :
+
+| Commande (`npm run stripe:essai-echec -- …`) | Ce qu'elle fait | Attendu |
+|---|---|---|
+| `creer <courriel>` | horloge, client Stripe (enregistré dans le compte) et abonnement payé avec la carte 4242 | `ACTIF`, reçu de bienvenue |
+| `refuser <courriel>` | carte `4000 0000 0000 0341` par défaut (enregistrée, mais chaque paiement est refusé), horloge avancée au renouvellement | `EN_RETARD`, `graceJusquA` remplie, **un** avis « Paiement refusé »; le compte reste Ami du Rûcher |
+| `avancer <courriel> 2` | horloge avancée de 2 jours : relances de Stripe | toujours `EN_RETARD`, aucun 2e avis |
+| `reparer <courriel>` | carte 4242 par défaut et facture en retard payée (ou « Gérer mon abonnement » sur le site) | `ACTIF`, `graceJusquA` vide, reçu de renouvellement |
+| `avancer <courriel> 8` (après `refuser`, sans `reparer`) | horloge après le dernier essai | abonnement annulé par Stripe (section 6) : `ANNULE`, plus Ami du Rûcher |
+| `etat <courriel>` | état chez Stripe et dans la BD | — |
+| `nettoyer <courriel>` | horloge supprimée, avec son client et son abonnement; client retiré du compte | ligne `Abonnement` de l'essai à `ANNULE` (mise à jour par le script, même sans webhook) |
+
+`graceJusquA` est calculée avec l'heure réelle, pas celle de l'horloge : après `avancer`, la grâce affichée par le site n'est pas finie. Pour refaire le scénario, lancer `nettoyer`, puis `creer`.
 
 ## Déploiement et mode réel
 
