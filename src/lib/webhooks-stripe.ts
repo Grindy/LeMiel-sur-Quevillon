@@ -7,11 +7,10 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
 import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } from "@/lib/idempotence-webhook";
-import { courrielLivraison, envoyerCourriel } from "@/lib/courriel";
-import { genererRecu } from "@/lib/courriels/recu";
 import { analyserSessionTerminee } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
 import { analyserRemboursement } from "@/lib/remboursement";
+import { envoyerCourrielsCommande } from "@/lib/services/courriels-commande";
 import { libererReservation, reserverDeNouveau } from "@/lib/services/reservation";
 import { stripe } from "@/lib/stripe";
 
@@ -123,38 +122,13 @@ async function traiterPaiementCommande(
     await tx.panier.update({ where: { id: panier.id }, data: { codePromoId: null } });
   }
 
-  // Données du reçu lues dans la transaction (commande telle que payée), envoi après la validation
-  const payee = await tx.commande.findUniqueOrThrow({
-    where: { id: commande.id },
-    include: {
-      lignes: { orderBy: { nomProduit: "asc" } },
-      codePromo: { select: { code: true } },
-      utilisateur: { select: { prenom: true, courriel: true, anonymiseLe: true } },
-    },
-  });
-  // Compte supprimé (US-28) entre le paiement et le webhook : le courriel de la fiche est déjà la
-  // valeur neutre. On prend celui saisi dans Stripe Checkout, sinon aucun reçu (revue #152).
-  const courrielClient = payee.utilisateur.anonymiseLe
-    ? (session.customer_details?.email ?? null)
-    : payee.utilisateur.courriel;
-  const client = { prenom: payee.utilisateur.prenom, courriel: courrielClient ?? "inconnu" };
-  const codePromo = payee.codePromo?.code;
-
-  // Deux tâches séparées : l'échec de l'une n'empêche pas l'autre (chacune est journalisée)
-  if (courrielClient) {
-    apres(async () => {
-      const recu = genererRecu(payee, client, { codePromo });
-      await envoyerCourriel({ a: courrielClient, ...recu, cleIdempotence: `recu-${payee.id}` });
-    });
-  }
+  // Reçu au client et copie au bénévole livreur, après la validation de la transaction (ENF-07).
+  // Chaque courriel envoyé est noté dans la commande; un échec reste visible dans /admin, d'où il
+  // peut être renvoyé (#154) : un renvoi de cet événement par Stripe serait classé « déjà traité ».
+  // Compte supprimé (US-28) avant l'envoi : courriel saisi dans Stripe Checkout (revue #152).
+  const courrielSecours = session.customer_details?.email ?? null;
   apres(async () => {
-    const copie = genererRecu(payee, client, { codePromo, pourLivreur: true });
-    await envoyerCourriel({
-      a: courrielLivraison(),
-      ...copie,
-      repondreA: courrielClient ?? undefined, // le bénévole peut répondre directement au client
-      cleIdempotence: `livraison-${payee.id}`,
-    });
+    await envoyerCourrielsCommande(commande.id, { courrielSecours });
   });
 }
 

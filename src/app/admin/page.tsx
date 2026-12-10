@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Banniere from "../components/Banniere";
 import BoiteMessages from "../components/BoiteMessages";
+import CourrielsNonEnvoyes from "./CourrielsNonEnvoyes";
 import RapportVentes from "./RapportVentes";
 import TableauDeBord from "./TableauDeBord";
 import { validerAnneeRapport } from "@/lib/rapport";
 import { exigerAdministrateur } from "@/lib/session";
+import { listerCourrielsNonEnvoyes } from "@/lib/services/courriels-commande";
 import { listerProduitsAdmin } from "@/lib/services/produits";
 import { rapportVentesAnnee } from "@/lib/services/ventes";
 import { anneeCivile } from "@/lib/taxes";
@@ -32,9 +34,10 @@ export default async function Admin({ searchParams }: AdminProps) {
   const saisie = typeof parametre === "string" ? parametre : undefined;
   const validation = validerAnneeRapport(saisie ?? String(anneeCourante), anneeCourante);
 
-  const [produits, rapport] = await Promise.all([
+  const [produits, rapport, courrielsNonEnvoyes] = await Promise.all([
     listerProduitsAdmin(),
     validation.ok ? rapportVentesAnnee(validation.annee) : null,
+    listerCourrielsNonEnvoyes(),
   ]);
 
   return (
@@ -42,6 +45,8 @@ export default async function Admin({ searchParams }: AdminProps) {
       <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
+        {/* En premier : une commande sans copie au livreur ne sera pas livrée (#154) */}
+        <CourrielsNonEnvoyes commandes={courrielsNonEnvoyes} />
         <TableauDeBord produits={produits} />
 
         <section className="accueil-section" id="rapport">
