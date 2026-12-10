@@ -20,6 +20,7 @@ import {
 import { MESSAGE_TROP_DE_REQUETES } from "@/lib/limite-requetes";
 import { origineDuSite } from "@/lib/origine";
 import { prisma } from "@/lib/prisma";
+import { MESSAGE_MONTANT_MINIMUM, sousMontantMinimum } from "@/lib/checkout";
 import { creerSessionCheckout, expirerSessionsCheckout } from "@/lib/services/checkout";
 import { utilisationsEnCours } from "@/lib/services/codes-promo";
 import { requetePermise } from "@/lib/services/limite-requetes";
@@ -110,8 +111,12 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
 
       // 7. Commande EN_ATTENTE avec ses lignes copiées (RM-07) et expireLe = +30 min (RM-02).
       //    Le panier n'est pas vidé ici : il le sera quand le paiement sera confirmé (#63).
+      //    Un total sous le minimum de Stripe (ex. code promo de 100 %) est refusé ici : la
+      //    transaction est annulée et le stock réservé à l'étape 4 est remis (revue #164).
+      const donneesCommande = construireCommande({ utilisateurId, lignes, adresse, ventesAnneeEnCents, codePromo, maintenant });
+      if (sousMontantMinimum(donneesCommande.totalEnCents)) throw new RefusCommande(MESSAGE_MONTANT_MINIMUM);
       const commande = await tx.commande.create({
-        data: construireCommande({ utilisateurId, lignes, adresse, ventesAnneeEnCents, codePromo, maintenant }),
+        data: donneesCommande,
         select: {
           id: true,
           numero: true,

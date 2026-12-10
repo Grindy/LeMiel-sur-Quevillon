@@ -12,6 +12,18 @@ import type { Commande, LigneCommande } from "@prisma/client";
 // Stripe peuvent différer de quelques secondes, et Stripe refuse une session qui expire trop tôt.
 export const DUREE_SESSION_CHECKOUT_S = 30 * 60 + 60;
 
+// Montant minimal d'un paiement par carte chez Stripe pour le dollar canadien (0,50 $) : une session
+// Checkout en mode payment sous ce total est refusée par Stripe (revue #164). Un code promo de 100 %
+// ou un gros rabais sur un petit panier y mène : la commande est refusée avant d'être créée, avec un
+// message, au lieu d'une erreur générale de Stripe.
+export const MONTANT_MINIMUM_CHECKOUT_CENTS = 50;
+export const MESSAGE_MONTANT_MINIMUM =
+  "Le paiement en ligne exige un total d'au moins 0,50 $. Ajoutez des produits ou retirez le code promo.";
+
+export function sousMontantMinimum(totalEnCents: number): boolean {
+  return totalEnCents < MONTANT_MINIMUM_CHECKOUT_CENTS;
+}
+
 export type LigneCheckout = {
   quantity: number;
   price_data: {

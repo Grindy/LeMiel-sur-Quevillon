@@ -51,6 +51,15 @@ export function verifierCodePromo(
   return { succes: true, pourcentage: code.pourcentage };
 }
 
+// Utilisations comptées au-delà du maximum (revue #164). Rare, mais possible : une commande payée
+// après son annulation (2e « Payer » pendant que l'onglet de Stripe était encore ouvert) ou à la
+// toute dernière seconde de sa réservation ne compte plus dans utilisationsEnCours, et un autre
+// client a pu prendre la dernière utilisation entre-temps. Le client a payé le prix affiché avec le
+// rabais : l'utilisation est comptée quand même (le compteur reste exact) et journalisée.
+export function utilisationsDepassees(code: Pick<CodePromo, "utilisations" | "utilisationsMax">): boolean {
+  return code.utilisationsMax !== null && code.utilisations > code.utilisationsMax;
+}
+
 // ─── Création d'un code par l'administrateur (#99) ──────────────────────────
 
 export type DonneesCodePromo = {

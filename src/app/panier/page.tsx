@@ -11,6 +11,7 @@ import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
 import { listerAdresses } from "@/lib/services/adresses";
 import { obtenirCommandeDeSession } from "@/lib/services/commandes";
 import { etatPaiementNonFinalise } from "@/lib/services/checkout";
+import { MESSAGE_MONTANT_MINIMUM, sousMontantMinimum } from "@/lib/checkout";
 import { formaterHeure, formaterPrix, libelleSaison, lireNumeroCommande } from "@/lib/format";
 import { verifierQuantitePanier } from "@/lib/panier";
 
@@ -134,6 +135,11 @@ export default async function Panier({ searchParams }: PanierProps) {
                     {/* Sous le seuil de 30 000 $ de ventes annuelles, l'organisme ne perçoit pas les taxes (RM-17) */}
                     {!recap.percevoirTaxes && (
                       <dd className="recapitulatif-note">Aucune taxe n&apos;est perçue sur cette commande.</dd>
+                    )}
+                    {sousMontantMinimum(recap.totalEnCents) && (
+                      <dd className="recapitulatif-note" role="alert">
+                        {MESSAGE_MONTANT_MINIMUM}
+                      </dd>
                     )}
                   </dl>
                 </div>

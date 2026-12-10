@@ -6,6 +6,7 @@ import {
   MESSAGE_CODE_INVALIDE,
   MESSAGE_CODE_RESERVE,
   normaliserCode,
+  utilisationsDepassees,
   validerCodePromo,
   verifierCodePromo,
   type CodeAVerifier,
@@ -170,5 +171,19 @@ describe("validerCodePromo (#99)", () => {
   it.each(["101", "12.5", "abc", ""])("pourcentage %j refusé", (pourcentage) => {
     const resultat = validerCodePromo({ ...champs, pourcentage }, MAINTENANT);
     expect(resultat.ok).toBe(false);
+  });
+});
+
+describe("utilisations au-delà du maximum (revue #164)", () => {
+  it("signale un compteur qui dépasse le maximum", () => {
+    expect(utilisationsDepassees({ utilisations: 2, utilisationsMax: 1 })).toBe(true);
+  });
+
+  it("ne signale pas un compteur égal au maximum (dernière utilisation normale)", () => {
+    expect(utilisationsDepassees({ utilisations: 1, utilisationsMax: 1 })).toBe(false);
+  });
+
+  it("ne signale jamais un code illimité", () => {
+    expect(utilisationsDepassees({ utilisations: 500, utilisationsMax: null })).toBe(false);
   });
 });
