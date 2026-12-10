@@ -144,7 +144,7 @@ Les libellés exacts du tableau de bord peuvent changer : se fier au sens de cha
 
 ## 7. Reçus : envoyés par le site seulement (#79)
 
-Décision (#79, Mathieu, 2026-12-10) : **le site envoie tous les reçus**, en français, et Stripe aucun. Un client ne reçoit ainsi jamais deux reçus pour le même paiement.
+Décision (#79, Mathieu, 2026-12-10) : **le site envoie tous les reçus**, en français, et Stripe aucun. Un client ne reçoit ainsi jamais deux reçus pour le même paiement. Seul l'**avis de remboursement** reste envoyé par Stripe : le site n'en envoie pas (remboursement automatique de RM-01 ou remboursement fait à la main, #88).
 
 | Paiement | Reçu envoyé par le site | Gabarit |
 |---|---|---|
@@ -155,7 +155,7 @@ Décision (#79, Mathieu, 2026-12-10) : **le site envoie tous les reçus**, en fr
 Le réglage des reçus de Stripe s'applique à **tous** les paiements du client (commandes comprises). Il doit donc rester **désactivé** dans chaque compte Stripe utilisé, en test comme en mode réel (pas d'API, tableau de bord seulement) :
 
 1. Tableau de bord de Stripe → **Settings** → **Customer emails** ([lien direct](https://dashboard.stripe.com/test/settings/emails)).
-2. Vérifier que **Successful payments** est **désactivé** (et **Refunds** aussi : un remboursement n'envoie pas de reçu de Stripe). Enregistrer si un réglage a changé.
+2. Vérifier que **Successful payments** est **désactivé** et que **Refunds** est **activé** : sans l'avis de Stripe, un client remboursé ne recevrait aucun message. Enregistrer si un réglage a changé.
 
 Le site n'envoie pas deux fois le même reçu : un événement rejoué par Stripe n'est pas retraité (table `EvenementWebhook`, RM-14), et Resend refuse un 2e envoi avec la même clé d'idempotence pendant 24 h (`recu-<commande>`, `recu-abonnement-<facture>`).
 

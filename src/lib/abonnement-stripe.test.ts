@@ -3,7 +3,7 @@ import {
   abonnementDeFacture,
   decisionEnregistrement,
   donneesAbonnement,
-  estPremiereFacture,
+  recuAbonnement,
   statutDepuisStripe,
   type AbonnementLu,
 } from "@/lib/abonnement-stripe";
@@ -68,14 +68,28 @@ describe("donneesAbonnement (#79)", () => {
     expect(donneesAbonnement(abonnement(modifs))?.annuleFinPeriode).toBe(attendu);
   });
 
-  it("fin de période : la plus tardive des éléments", () => {
+  it("prix et fin de période viennent du même élément : celui des Amis (revue #157)", () => {
+    const items = {
+      data: [
+        { current_period_end: FIN_PERIODE, price: { id: "price_autre" } },
+        { current_period_end: FIN_PERIODE - 100, price: { id: "price_amis" } },
+      ],
+    };
+    const donnees = donneesAbonnement(abonnement({ items }), "price_amis");
+    expect(donnees?.stripePriceId).toBe("price_amis");
+    expect(donnees?.finPeriodeCourante).toEqual(new Date((FIN_PERIODE - 100) * 1000));
+  });
+
+  it("sans prix des Amis connu : le premier élément, prix et période ensemble", () => {
     const items = {
       data: [
         { current_period_end: FIN_PERIODE - 100, price: { id: "price_amis" } },
         { current_period_end: FIN_PERIODE, price: { id: "price_autre" } },
       ],
     };
-    expect(donneesAbonnement(abonnement({ items }))?.finPeriodeCourante).toEqual(new Date(FIN_PERIODE * 1000));
+    const donnees = donneesAbonnement(abonnement({ items }));
+    expect(donnees?.stripePriceId).toBe("price_amis");
+    expect(donnees?.finPeriodeCourante).toEqual(new Date((FIN_PERIODE - 100) * 1000));
   });
 
   it("statut inconnu ou aucun élément → null", () => {
@@ -111,21 +125,27 @@ describe("decisionEnregistrement (#79)", () => {
   });
 });
 
-describe("abonnementDeFacture et estPremiereFacture (#79)", () => {
+describe("abonnementDeFacture et recuAbonnement (#79)", () => {
   it("abonnement lu dans parent.subscription_details (identifiant ou objet)", () => {
     const parent = (subscription: string | { id: string }) => ({ subscription_details: { subscription } });
-    expect(abonnementDeFacture({ billing_reason: null, parent: parent("sub_1") })).toBe("sub_1");
-    expect(abonnementDeFacture({ billing_reason: null, parent: parent({ id: "sub_2" }) })).toBe("sub_2");
+    expect(abonnementDeFacture({ parent: parent("sub_1") })).toBe("sub_1");
+    expect(abonnementDeFacture({ parent: parent({ id: "sub_2" }) })).toBe("sub_2");
   });
 
   it("facture sans abonnement → null", () => {
-    expect(abonnementDeFacture({ billing_reason: "manual", parent: null })).toBeNull();
-    expect(abonnementDeFacture({ billing_reason: "manual", parent: { subscription_details: null } })).toBeNull();
+    expect(abonnementDeFacture({ parent: null })).toBeNull();
+    expect(abonnementDeFacture({ parent: { subscription_details: null } })).toBeNull();
   });
 
-  it("reçu de bienvenue seulement à la création de l'abonnement", () => {
-    expect(estPremiereFacture({ billing_reason: "subscription_create" })).toBe(true);
-    expect(estPremiereFacture({ billing_reason: "subscription_cycle" })).toBe(false);
-    expect(estPremiereFacture({ billing_reason: null })).toBe(false);
+  it("reçu de bienvenue à la création, reçu de renouvellement chaque mois", () => {
+    expect(recuAbonnement({ billing_reason: "subscription_create", total: 345 })).toBe("bienvenue");
+    expect(recuAbonnement({ billing_reason: "subscription_cycle", total: 345 })).toBe("renouvellement");
+  });
+
+  it("aucun reçu pour une autre raison ou une facture à 0 $ (revue #157)", () => {
+    expect(recuAbonnement({ billing_reason: "subscription_update", total: 120 })).toBeNull();
+    expect(recuAbonnement({ billing_reason: null, total: 345 })).toBeNull();
+    expect(recuAbonnement({ billing_reason: "subscription_cycle", total: 0 })).toBeNull();
+    expect(recuAbonnement({ billing_reason: "subscription_create", total: 0 })).toBeNull();
   });
 });

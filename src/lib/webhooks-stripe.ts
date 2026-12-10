@@ -10,7 +10,7 @@ import {
   abonnementDeFacture,
   decisionEnregistrement,
   donneesAbonnement,
-  estPremiereFacture,
+  recuAbonnement,
   type DonneesAbonnement,
 } from "@/lib/abonnement-stripe";
 import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } from "@/lib/idempotence-webhook";
@@ -74,6 +74,15 @@ async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: Conte
   if (!enregistre) return;
 
   const { utilisateur, donnees } = enregistre;
+  // Reçu seulement pour le 1er paiement et les renouvellements (pas pour un changement de prix ou
+  // une facture à 0 $, revue #157)
+  const typeRecu = recuAbonnement(facture);
+  if (!typeRecu) {
+    console.info(
+      `Webhook Stripe : facture ${facture.id} (${facture.billing_reason}, ${facture.total} cents) enregistrée sans reçu.`,
+    );
+    return;
+  }
   // Compte supprimé (US-28) : le courriel de la fiche est la valeur neutre; on prend celui de Stripe
   const courriel = utilisateur.anonymiseLe ? facture.customer_email : utilisateur.courriel;
   if (!courriel) return;
@@ -90,7 +99,7 @@ async function traiterFacturePayee(evenement: Stripe.Event, { tx, apres }: Conte
       urlFacture: facture.hosted_invoice_url ?? null,
     },
     { prenom: utilisateur.prenom, courriel },
-    { bienvenue: estPremiereFacture(facture) },
+    { bienvenue: typeRecu === "bienvenue" },
   );
   apres(async () => {
     await envoyerCourriel({ a: courriel, ...recu, cleIdempotence: `recu-abonnement-${facture.id}` });
@@ -105,8 +114,10 @@ async function synchroniserAbonnement(
   tx: Prisma.TransactionClient,
   abonnementId: string,
 ): Promise<{ utilisateur: { id: string; prenom: string; courriel: string; anonymiseLe: Date | null }; donnees: DonneesAbonnement } | null> {
+  // Appel à Stripe dans la transaction : traiterEvenementStripe lui donne un délai plus long que les
+  // 5 s par défaut de Prisma (revue #157)
   const abonnement = await stripe().subscriptions.retrieve(abonnementId);
-  const donnees = donneesAbonnement(abonnement);
+  const donnees = donneesAbonnement(abonnement, process.env.STRIPE_PRICE_AMIS);
   if (!donnees) {
     console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
     return null;
@@ -124,6 +135,10 @@ async function synchroniserAbonnement(
     return null;
   }
 
+  // Une seule mise à jour à la fois par utilisateur (revue #157) : sans verrou, un événement tardif
+  // de l'ancien abonnement annulé et le paiement du réabonnement, traités en même temps, liraient
+  // tous deux « aucune ligne » et le dernier écrit (ANNULE) effacerait le réabonnement actif.
+  await tx.$queryRaw`SELECT id FROM "Utilisateur" WHERE id = ${utilisateur.id} FOR UPDATE`;
   const existant = await tx.abonnement.findUnique({
     where: { utilisateurId: utilisateur.id },
     select: { stripeSubscriptionId: true },
@@ -138,8 +153,10 @@ async function synchroniserAbonnement(
   await tx.abonnement.upsert({
     where: { utilisateurId: utilisateur.id },
     create: { utilisateurId: utilisateur.id, ...donnees },
-    // Réabonnement (autre abonnement Stripe) : l'ancienne période de grâce ne s'applique plus
-    update: { ...donnees, ...(existant?.stripeSubscriptionId !== donnees.stripeSubscriptionId && { graceJusquA: null }) },
+    // graceJusquA n'est effacée que si l'abonnement est ACTIF (donneesAbonnement), même au
+    // réabonnement : un nouvel abonnement EN_RETARD garde la grâce jusqu'à ce que #83 la fixe
+    // (revue #157)
+    update: donnees,
   });
   return { utilisateur, donnees };
 }
@@ -317,5 +334,10 @@ async function traiterRemboursement(evenement: Stripe.Event, { tx }: { tx: Prism
 }
 
 export function traiterEvenementStripe(evenement: Stripe.Event) {
-  return traiterAvecIdempotence(evenement, gestionnaires, (travail) => prisma.$transaction(travail));
+  // Délai de 15 s au lieu des 5 s par défaut de Prisma : certains gestionnaires appellent Stripe dans
+  // la transaction (abonnement relu, remboursement RM-01). Un démarrage à froid de Neon ou une
+  // réponse lente de Stripe annulerait sinon la transaction (P2028, revue #157).
+  return traiterAvecIdempotence(evenement, gestionnaires, (travail) =>
+    prisma.$transaction(travail, { timeout: 15_000, maxWait: 10_000 }),
+  );
 }
