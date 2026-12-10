@@ -4,11 +4,12 @@ import "server-only";
 // (pur, testé). En BD plutôt qu'en mémoire : sur Vercel, chaque instance du serveur aurait son propre
 // compteur et la limite ne serait pas respectée.
 
-import { type ActionLimitee, debutFenetre, limiteDepassee } from "@/lib/limite-requetes";
+import { type ActionLimitee, debutFenetre, limiteDepassee, PLAFOND_COMPTE } from "@/lib/limite-requetes";
 import { prisma } from "@/lib/prisma";
 
 // Compte la requête et renvoie true si elle est permise, false si la limite est dépassée.
-// Chaque tentative compte, même refusée ensuite (adresse invalide, stock insuffisant, etc.).
+// Chaque tentative compte, même refusée ensuite (stock insuffisant, etc.). Le compte enregistré est
+// plafonné à PLAFOND_COMPTE : insister après le refus n'allonge pas l'attente (revue #156).
 // Si le compteur ne peut pas être lu (BD indisponible, migration pas encore appliquée), la requête
 // est permise et l'erreur journalisée : la limite protège les actions, elle ne doit pas les bloquer.
 export async function requetePermise(
@@ -22,15 +23,20 @@ export async function requetePermise(
 
   try {
     // Incrément atomique (INSERT … ON CONFLICT) : deux requêtes simultanées ne lisent jamais le même
-    // compte
+    // compte. La minute est passée en texte ISO (UTC) et convertie en timestamp sans fuseau, comme
+    // Prisma écrit les DateTime : le résultat ne dépend pas du fuseau de la session Postgres, et
+    // findUnique et deleteMany retrouvent bien la même ligne (revue #156).
     const [{ compte }] = await prisma.$queryRaw<{ compte: number }[]>`
-      INSERT INTO "LimiteRequete" ("cle", "fenetre", "compte") VALUES (${cle}, ${fenetre}, 1)
-      ON CONFLICT ("cle", "fenetre") DO UPDATE SET "compte" = "LimiteRequete"."compte" + 1
+      INSERT INTO "LimiteRequete" ("cle", "fenetre", "compte")
+      VALUES (${cle}, ${fenetre.toISOString()}::timestamp, 1)
+      ON CONFLICT ("cle", "fenetre") DO UPDATE
+        SET "compte" = LEAST("LimiteRequete"."compte" + 1, ${PLAFOND_COMPTE})
       RETURNING "compte"`;
     const [minutePrecedente] = await Promise.all([
       prisma.limiteRequete.findUnique({ where: { cle_fenetre: { cle, fenetre: precedente } }, select: { compte: true } }),
-      // Ménage : les minutes plus anciennes ne servent plus
-      prisma.limiteRequete.deleteMany({ where: { cle, fenetre: { lt: precedente } } }),
+      // Ménage de TOUTES les minutes plus anciennes, toutes clés confondues : un utilisateur qui ne
+      // revient pas (ou dont le compte est supprimé, US-28) ne laisse pas de ligne (revue #156)
+      prisma.limiteRequete.deleteMany({ where: { fenetre: { lt: precedente } } }),
     ]);
     const permise = !limiteDepassee(compte, minutePrecedente?.compte ?? 0, maintenant);
     if (!permise) console.warn(`Limite de requêtes dépassée (ENF-04) : ${cle}.`);

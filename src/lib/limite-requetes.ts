@@ -8,6 +8,11 @@
 
 export const LIMITE_PAR_MINUTE = 10;
 
+// Plafond du compte enregistré pour une minute : les clics refusés au-delà ne s'accumulent pas
+// (revue #156). Sans plafond, 40 clics pendant une minute bloqueraient encore la moitié de la
+// suivante (1 + 40 × 1/2 = 21), alors que le message promet une minute d'attente.
+export const PLAFOND_COMPTE = LIMITE_PAR_MINUTE + 1;
+
 export const MESSAGE_TROP_DE_REQUETES =
   "Trop de tentatives en peu de temps. Veuillez patienter une minute avant de réessayer.";
 

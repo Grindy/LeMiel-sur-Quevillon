@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { debutFenetre, LIMITE_PAR_MINUTE, limiteDepassee, requetesEstimees } from "@/lib/limite-requetes";
+import {
+  debutFenetre,
+  LIMITE_PAR_MINUTE,
+  limiteDepassee,
+  PLAFOND_COMPTE,
+  requetesEstimees,
+} from "@/lib/limite-requetes";
 
 describe("debutFenetre", () => {
   it("ramène au début de la minute", () => {
@@ -39,6 +45,14 @@ describe("limiteDepassee (ENF-04 : 10 requêtes par minute)", () => {
   it("refuse une rafale à cheval sur deux minutes", () => {
     // 10 requêtes à la fin de la minute précédente, puis 6 à mi-minute : 6 + 10 × 1/2 = 11
     expect(limiteDepassee(6, 10, maintenant)).toBe(true);
+  });
+
+  it("un utilisateur qui insiste n'allonge pas son attente (compte plafonné, revue #156)", () => {
+    // 40 clics la minute précédente, enregistrés comme PLAFOND_COMPTE : à mi-minute,
+    // 1 + 11 × 1/2 = 6,5 → permis, au lieu de 1 + 40 × 1/2 = 21 sans plafond
+    expect(PLAFOND_COMPTE).toBe(11);
+    expect(limiteDepassee(1, PLAFOND_COMPTE, maintenant)).toBe(false);
+    expect(limiteDepassee(1, 40, maintenant)).toBe(true);
   });
 
   it("permet de nouveau après une minute sans requête", () => {
