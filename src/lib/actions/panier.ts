@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { lireTemoinPanier, ecrireTemoinPanier, supprimerTemoinPanier } from "@/lib/services/panier-invite";
 import { quantitesReservees } from "@/lib/services/reservation";
 import { obtenirSession } from "@/lib/session";
-import { ACTION_A_VENIR, type EtatAction } from "./etat";
+import type { EtatAction } from "./etat";
 
 const ERREUR_PANIER: EtatAction = {
   ok: false,
@@ -293,12 +293,4 @@ export async function fusionnerPanierInvite(): Promise<void> {
     // Le témoin est gardé : la fusion sera réessayée au prochain chargement d'une page
     console.error("Fusion du panier d'invité impossible :", erreur);
   }
-}
-
-// Formulaire « Vous avez un code promo? » : champ « code » (RM-06, RM-10).
-// Le code valide est enregistré dans Panier.codePromoId (un seul code à la fois, US-19),
-// puis recopié dans Commande.codePromoId au paiement.
-export async function appliquerCodePromo(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  void formData;
-  return ACTION_A_VENIR;
 }

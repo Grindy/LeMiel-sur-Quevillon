@@ -221,7 +221,7 @@ async function traiterPaiementCommande(
   const { commandeId, sessionId, paymentIntentId } = analyse;
   const commande = await tx.commande.findUnique({
     where: { id: commandeId },
-    select: { id: true, numero: true, statut: true, utilisateurId: true },
+    select: { id: true, numero: true, statut: true, utilisateurId: true, codePromoId: true },
   });
   if (!commande) {
     console.warn(`Webhook Stripe : commande ${commandeId} de la session ${sessionId} introuvable.`);
@@ -268,6 +268,12 @@ async function traiterPaiementCommande(
   });
   if (count === 0) {
     throw new Error(`Commande ${commande.id} modifiée pendant le traitement du paiement : Stripe réessaiera.`);
+  }
+
+  // Code promo utilisé (US-19, #101) : compté au paiement seulement (RM-10). Une commande remboursée
+  // faute de stock (plus haut) ne le compte pas.
+  if (commande.codePromoId) {
+    await tx.codePromo.update({ where: { id: commande.codePromoId }, data: { utilisations: { increment: 1 } } });
   }
 
   // Panier vidé : les produits sont achetés (le code promo a été copié dans la commande, RM-10)

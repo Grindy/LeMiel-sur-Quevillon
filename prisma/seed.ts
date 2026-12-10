@@ -273,6 +273,28 @@ async function creerCodesPromo() {
         creeLe: ilYA(150),
       },
     }),
+    // Ouvert à tous, sans maximum : pour essayer un rabais avec un compte qui n'est pas Ami (US-19)
+    bienvenue5: await prisma.codePromo.create({
+      data: {
+        code: "BIENVENUE5",
+        pourcentage: 5,
+        expireLe: dansNJours(365),
+        reserveAmis: false,
+        creeLe: ilYA(10),
+      },
+    }),
+    // Nombre maximal d'utilisations atteint : « Ce code n'est plus disponible » (US-19)
+    ruche20: await prisma.codePromo.create({
+      data: {
+        code: "RUCHE20",
+        pourcentage: 20,
+        expireLe: dansNJours(90),
+        utilisationsMax: 1,
+        utilisations: 1,
+        reserveAmis: false,
+        creeLe: ilYA(20),
+      },
+    }),
   };
 }
 

@@ -6,8 +6,10 @@
 // Ensuite, la session Stripe Checkout est créée à partir de la commande (#60) et le navigateur
 // est redirigé vers la page de paiement de Stripe.
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { MESSAGE_HORS_ZONE } from "@/lib/adresse";
+import { MESSAGE_CODE_INVALIDE, verifierCodePromo } from "@/lib/code-promo";
 import {
   construireCommande,
   estAdresseLivrable,
@@ -19,6 +21,7 @@ import { MESSAGE_TROP_DE_REQUETES } from "@/lib/limite-requetes";
 import { origineDuSite } from "@/lib/origine";
 import { prisma } from "@/lib/prisma";
 import { creerSessionCheckout, expirerSessionsCheckout } from "@/lib/services/checkout";
+import { utilisationsEnCours } from "@/lib/services/codes-promo";
 import { requetePermise } from "@/lib/services/limite-requetes";
 import { libererReservation, reserverProduit } from "@/lib/services/reservation";
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
@@ -56,7 +59,7 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
 
       // 2. Une seule commande en attente par client : un 2e clic sur « Payer » (ou un retour de
       //    Stripe suivi d'un nouvel essai) annule la précédente et remet son stock (RM-02).
-      //    Sa session Stripe est gardée pour être expirée après la transaction (étape 7) : sinon
+      //    Sa session Stripe est gardée pour être expirée après la transaction (étape 8) : sinon
       //    elle resterait payable jusqu'à 31 min pour une commande annulée dont le stock a pu être
       //    vendu à quelqu'un d'autre (survente).
       const enAttente = await tx.commande.findMany({
@@ -99,10 +102,16 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
         return { produit, quantite };
       });
 
-      // 6. Commande EN_ATTENTE avec ses lignes copiées (RM-07) et expireLe = +30 min (RM-02).
+      // 6. Code promo du panier (US-19, #101), revalidé : il a pu expirer, être épuisé ou désactivé,
+      //    ou le client a pu perdre son statut d'Ami depuis « Appliquer » (RM-06, RM-10). Sa ligne
+      //    est verrouillée : deux clients ne peuvent pas prendre la dernière utilisation en même
+      //    temps (les commandes EN_ATTENTE d'autres clients comptent, utilisationsEnCours).
+      const codePromo = await codePromoValide(tx, utilisateurId, session.estAbonne, maintenant);
+
+      // 7. Commande EN_ATTENTE avec ses lignes copiées (RM-07) et expireLe = +30 min (RM-02).
       //    Le panier n'est pas vidé ici : il le sera quand le paiement sera confirmé (#63).
       const commande = await tx.commande.create({
-        data: construireCommande({ utilisateurId, lignes, adresse, ventesAnneeEnCents, maintenant }),
+        data: construireCommande({ utilisateurId, lignes, adresse, ventesAnneeEnCents, codePromo, maintenant }),
         select: {
           id: true,
           numero: true,
@@ -120,13 +129,13 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
     revalidatePath("/panier");
     revalidatePath("/produits");
 
-    // 7. Sessions Stripe des commandes annulées à l'étape 2 : expirées pour qu'elles ne puissent
+    // 8. Sessions Stripe des commandes annulées à l'étape 2 : expirées pour qu'elles ne puissent
     //    plus être payées. Hors de la transaction (appel réseau); une erreur est seulement
     //    journalisée (ex. session déjà expirée). Dernier filet : un paiement reçu pour une commande
     //    ANNULEE est traité par le webhook (#63).
     await expirerSessionsCheckout(sessionsAExpirer);
 
-    // 8. Session Stripe Checkout (#60), hors de la transaction (appel réseau). Si Stripe refuse,
+    // 9. Session Stripe Checkout (#60), hors de la transaction (appel réseau). Si Stripe refuse,
     //    la commande est annulée et le stock remis tout de suite, sans attendre les 30 minutes.
     let urlPaiement: string;
     try {
@@ -153,4 +162,27 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
     console.error("Création de la commande impossible :", erreur);
     return { ok: false, message: "La commande n'a pas pu être créée. Veuillez réessayer." };
   }
+}
+
+// Code promo du panier, revalidé dans la transaction de creerCommande (étape 6). null : aucun code.
+// Un code qui n'est plus valide refuse la commande avec son message : le client le retire du panier
+// (« Retirer le code ») et paie sans rabais, plutôt que de payer un autre montant que celui affiché.
+async function codePromoValide(
+  tx: Prisma.TransactionClient,
+  utilisateurId: string,
+  estAmi: boolean,
+  maintenant: Date,
+): Promise<{ id: string; pourcentage: number } | null> {
+  const panier = await tx.panier.findUnique({ where: { utilisateurId }, select: { codePromoId: true } });
+  if (!panier?.codePromoId) return null;
+
+  await tx.$queryRaw`SELECT id FROM "CodePromo" WHERE id = ${panier.codePromoId} FOR UPDATE`;
+  const code = await tx.codePromo.findUnique({ where: { id: panier.codePromoId } });
+  const enCours = code ? await utilisationsEnCours(tx, code.id, utilisateurId, maintenant) : 0;
+  const resultat = verifierCodePromo(code, { estAmi, maintenant, enCours });
+  if (!resultat.succes || !code) {
+    const message = resultat.succes ? MESSAGE_CODE_INVALIDE : resultat.message;
+    throw new RefusCommande(`${message} Retirez le code promo de votre panier pour continuer.`);
+  }
+  return { id: code.id, pourcentage: resultat.pourcentage };
 }

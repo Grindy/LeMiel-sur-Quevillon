@@ -13,7 +13,8 @@ import { calculerTotauxAvecSeuil } from "./ventes";
 export type LignePanier = { produit: Produit; quantite: number; reserve: number; stockDisponible: number };
 
 export type Recapitulatif = {
-  sousTotalEnCents: number;
+  sousTotalEnCents: number; // avant rabais
+  rabaisEnCents: number; // code promo (US-19), 0 sans code
   tpsEnCents: number;
   tvqEnCents: number;
   totalEnCents: number;
@@ -82,14 +83,14 @@ async function obtenirPanierInvite(): Promise<LignePanier[]> {
 // Récapitulatif du panier (#56, US-03), calculé côté serveur à partir des prix de la BD (RM-12) :
 // taxes par ligne de src/lib/taxes.ts (RM-13, RM-16) et seuil de 30 000 $ de ventes de l'année
 // (RM-17, calculerTotauxAvecSeuil). La création de la commande (#59) fait le même calcul : le total
-// affiché ici est celui qui sera payé. Code promo du panier (pourcentageRabais) : #100, #101.
+// affiché ici est celui qui sera payé. Code promo : options.pourcentageRabais (codePromoDuPanier, US-19).
 export async function calculerRecapitulatif(
   lignes: LignePanier[],
   options: Omit<OptionsCalcul, "percevoirTaxes"> = {},
 ): Promise<Recapitulatif> {
   // Panier vide (ou invité) : rien à calculer, et la page ne dépend pas de la BD (revue #133)
   if (lignes.length === 0) {
-    return { sousTotalEnCents: 0, tpsEnCents: 0, tvqEnCents: 0, totalEnCents: 0, percevoirTaxes: false };
+    return { sousTotalEnCents: 0, rabaisEnCents: 0, tpsEnCents: 0, tvqEnCents: 0, totalEnCents: 0, percevoirTaxes: false };
   }
 
   const { totaux, percevoirTaxes } = await calculerTotauxAvecSeuil(
@@ -103,6 +104,7 @@ export async function calculerRecapitulatif(
 
   return {
     sousTotalEnCents: totaux.sousTotalEnCents,
+    rabaisEnCents: totaux.rabaisEnCents,
     tpsEnCents: totaux.tpsEnCents,
     tvqEnCents: totaux.tvqEnCents,
     totalEnCents: totaux.totalEnCents,

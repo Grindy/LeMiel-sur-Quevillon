@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Banniere from "../components/Banniere";
-import Formulaire from "../components/Formulaire";
 import Popup from "../components/Popup";
 import QuantitePanier from "./QuantitePanier";
 import LivraisonEtPaiement from "./LivraisonEtPaiement";
-import { appliquerCodePromo } from "@/lib/actions/panier";
+import CodePromoPanier from "./CodePromoPanier";
+import { codePromoDuPanier, pourcentageDuCode } from "@/lib/services/codes-promo";
 import { obtenirSession } from "@/lib/session";
 import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
 import { listerAdresses } from "@/lib/services/adresses";
@@ -29,7 +29,10 @@ export default async function Panier({ searchParams }: PanierProps) {
   const numeroCommande = typeof commande === "string" ? lireNumeroCommande(commande) : null;
   const session = await obtenirSession();
   const lignes = await obtenirPanier(session?.utilisateur.id ?? null);
-  const recap = await calculerRecapitulatif(lignes);
+  // Code promo du panier, revérifié à chaque affichage (US-19) : un code devenu invalide ne donne
+  // aucun rabais, et creerCommande le refusera aussi
+  const codePanier = await codePromoDuPanier(session?.utilisateur.id ?? null, session?.estAbonne ?? false);
+  const recap = await calculerRecapitulatif(lignes, { pourcentageRabais: pourcentageDuCode(codePanier) });
   const adresses = session ? await listerAdresses(session.utilisateur.id) : [];
 
   return (
@@ -108,21 +111,20 @@ export default async function Panier({ searchParams }: PanierProps) {
                 </div>
 
                 <div className="panier-bas">
-                  <div className="bloc-ambre code-promo">
-                    <Formulaire action={appliquerCodePromo} className="formulaire-simple">
-                      <label className="champ">
-                        Vous avez un code promo?
-                        <input name="code" autoComplete="off" />
-                      </label>
-                      <button type="submit" className="btn-action">
-                        Appliquer
-                      </button>
-                    </Formulaire>
-                  </div>
+                  <CodePromoPanier connecte={session !== null} codePanier={codePanier} />
 
                   <dl className="recapitulatif">
                     <dt>Sous-total</dt>
                     <dd>{formaterPrix(recap.sousTotalEnCents)}</dd>
+                    {/* Rabais du code promo, puis le montant avant taxes sur lequel elles sont calculées (US-19) */}
+                    {recap.rabaisEnCents > 0 && (
+                      <>
+                        <dt>Rabais{codePanier && ` (code ${codePanier.code})`}</dt>
+                        <dd>−{formaterPrix(recap.rabaisEnCents)}</dd>
+                        <dt>Après rabais</dt>
+                        <dd>{formaterPrix(recap.sousTotalEnCents - recap.rabaisEnCents)}</dd>
+                      </>
+                    )}
                     <dt>TPS</dt>
                     <dd>{formaterPrix(recap.tpsEnCents)}</dd>
                     <dt>TVQ</dt>
