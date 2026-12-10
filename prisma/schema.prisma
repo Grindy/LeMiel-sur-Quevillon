@@ -69,10 +69,26 @@ model Utilisateur {
   creeLe               DateTime  @default(now())
   modifieLe            DateTime  @updatedAt
 
-  adresses   Adresse[]
-  panier     Panier?
-  commandes  Commande[]
-  abonnement Abonnement?
+  adresses            Adresse[]
+  panier              Panier?
+  commandes           Commande[]
+  abonnement          Abonnement?
+  envoisCommunication EnvoiCommunication[]
+}
+
+// Communication aux Amis du Rûcher déjà reçue (US-18, #168) : une ligne par Ami et par contenu
+// (empreinte du sujet, du message et du code promo). Un même contenu n'est envoyé qu'une fois à
+// chaque Ami, même si l'envoi est recommencé après un échec et que la liste a changé entre-temps.
+// Pour un rappel, l'administrateur change le sujet (autre empreinte).
+model EnvoiCommunication {
+  id            String   @id @default(cuid())
+  empreinte     String // SHA-256 du contenu (empreinteCommunication, src/lib/communication.ts)
+  utilisateurId String
+  envoyeLe      DateTime @default(now())
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@unique([empreinte, utilisateurId])
 }
 
 model Adresse {

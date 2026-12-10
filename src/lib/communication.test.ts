@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  destinatairesRestants,
+  empreinteCommunication,
   enPaquets,
   estCodeProposable,
   estDestinataire,
   MESSAGE_MAX,
   messageEnvoi,
+  positionsAcceptees,
   paragraphes,
   SUJET_MAX,
   validerCommunication,
@@ -136,5 +139,68 @@ describe("messageEnvoi", () => {
     expect(message).toContain("ami4@exemple.com");
     expect(message).not.toContain("ami5@exemple.com");
     expect(message).toMatch(/et 2 autre\(s\)\.$/);
+  });
+});
+
+describe("un même contenu n'est envoyé qu'une fois à chaque Ami (#168)", () => {
+  const contenu = { sujet: "Miel d'automne", message: "Bonjour", codePromoId: null };
+
+  it("empreinteCommunication : même contenu, même empreinte; sujet, message ou code différent, autre empreinte", () => {
+    expect(empreinteCommunication({ ...contenu })).toBe(empreinteCommunication(contenu));
+    expect(empreinteCommunication(contenu)).toMatch(/^[0-9a-f]{64}$/);
+    expect(empreinteCommunication({ ...contenu, sujet: "Rappel : Miel d'automne" })).not.toBe(empreinteCommunication(contenu));
+    expect(empreinteCommunication({ ...contenu, message: "Bonjour!" })).not.toBe(empreinteCommunication(contenu));
+    expect(empreinteCommunication({ ...contenu, codePromoId: "code-1" })).not.toBe(empreinteCommunication(contenu));
+  });
+
+  it("empreinteCommunication : le texte est séparé sans ambiguïté (sujet « a|b » ≠ sujet « a » + message « b… »)", () => {
+    expect(empreinteCommunication({ sujet: "a", message: "bc", codePromoId: null })).not.toBe(
+      empreinteCommunication({ sujet: "ab", message: "c", codePromoId: null }),
+    );
+  });
+
+  it("destinatairesRestants : retire ceux qui l'ont déjà reçue, garde l'ordre", () => {
+    const liste = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+    expect(destinatairesRestants(liste, ["b", "d"])).toEqual([{ id: "a" }, { id: "c" }]);
+    expect(destinatairesRestants(liste, [])).toEqual(liste);
+    expect(destinatairesRestants(liste, ["a", "b", "c", "d"])).toEqual([]);
+  });
+
+  it("scénario du ticket : échec au 2e paquet, puis un Ami ajouté et un Ami retiré avant le nouvel essai", () => {
+    const ami = (n: number) => ({ id: `ami-${n}` });
+    const premiereListe = Array.from({ length: 250 }, (_, n) => ami(n));
+
+    // 1er essai : le 1er paquet part et est noté, puis l'envoi échoue au 2e paquet
+    const [premierPaquet] = enPaquets(premiereListe);
+    const notes = positionsAcceptees(0, premierPaquet.length, []).map((position) => premiereListe[position].id);
+    expect(notes).toHaveLength(100);
+
+    // Entre les deux essais : ami-10 (déjà servi) se désabonne, un nouvel Ami s'abonne
+    const deuxiemeListe = [...premiereListe.filter((a) => a.id !== "ami-10"), ami(999)];
+    const restants = destinatairesRestants(deuxiemeListe, notes);
+
+    // Personne du 1er paquet ne la reçoit une 2e fois (même si toute la liste s'est décalée)
+    expect(restants.some((a) => notes.includes(a.id))).toBe(false);
+    // Tous les autres la reçoivent, nouvel Ami compris
+    expect(restants).toHaveLength(150 + 1);
+    expect(restants.map((a) => a.id)).toContain("ami-999");
+    expect(restants[0].id).toBe("ami-100");
+  });
+
+  it("positionsAcceptees : positions dans la liste complète, sans les refusés du paquet", () => {
+    expect(positionsAcceptees(0, 3, [])).toEqual([0, 1, 2]);
+    // 2e paquet (début à 100), 2e et 4e courriels refusés par Resend : ils seront repris au nouvel essai
+    expect(positionsAcceptees(100, 4, [1, 3])).toEqual([100, 102]);
+    expect(positionsAcceptees(200, 2, [0, 1])).toEqual([]);
+  });
+
+  it("messageEnvoi : indique combien d'Amis l'avaient déjà reçue", () => {
+    expect(messageEnvoi(3, [], 0)).toBe("Communication envoyée à 3 Amis du Rûcher.");
+    expect(messageEnvoi(3, [], 1)).toBe(
+      "Communication envoyée à 3 Amis du Rûcher. 1 Ami l'avait déjà reçue : elle ne lui a pas été renvoyée.",
+    );
+    expect(messageEnvoi(1, [], 100)).toBe(
+      "Communication envoyée à 1 Ami du Rûcher. 100 Amis l'avaient déjà reçue : elle ne leur a pas été renvoyée.",
+    );
   });
 });
