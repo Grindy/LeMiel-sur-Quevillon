@@ -30,7 +30,7 @@ describe("genererRecuAbonnement — premier paiement (#79)", () => {
     expect(contenu).toContain("3,45 $ CAD");
     expect(contenu).toContain("10 janvier 2027");
     expect(contenu).toContain("https://invoice.stripe.com/i/acct_1/test_abc");
-    expect(contenu).toContain("Pour changer votre carte ou annuler, écrivez-nous");
+    expect(contenu).toContain("Gérer mon abonnement");
   });
 
   it("sous le seuil de RM-17 : aucune ligne de taxes", () => {

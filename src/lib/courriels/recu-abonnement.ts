@@ -49,9 +49,8 @@ export function genererRecuAbonnement(
   const datePaiement = formateurDateHeure.format(facture.payeeLe);
   const renouvellement = `Prochain renouvellement automatique : le ${formateurDate.format(facture.finPeriode)}.`;
   const gerer =
-    // Pas de renvoi au bouton « Gérer mon abonnement » tant que #81 ne le branche pas sur le portail
-    // de Stripe (revue #157) : le client écrit à l'organisme.
-    `Pour changer votre carte ou annuler, écrivez-nous à ${ORGANISME.courriel}. Une annulation prend effet à la fin du mois payé, sans remboursement.`;
+    // Portail client de Stripe (#81) : bouton de « Mon compte » et de la page des Amis du Rûcher
+    "Pour changer votre carte ou annuler, cliquez sur « Gérer mon abonnement » dans « Mon compte » sur notre site. Une annulation prend effet à la fin du mois payé, sans remboursement.";
   const conserver = "Conservez ce reçu pour vos dossiers.";
   const piedDePage = `Reçu envoyé à ${client.courriel}`;
 

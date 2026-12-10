@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   abonnementDeFacture,
+  avisEchecPaiement,
   decisionEnregistrement,
   donneesAbonnement,
   DUREE_GRACE_MS,
@@ -183,6 +184,28 @@ describe("graceAFixer (RM-05, revue #159)", () => {
   it("autre statut que EN_RETARD : rien", () => {
     for (const statut of ["ACTIF", "IMPAYE", "ANNULE", "INCOMPLET"] as const) {
       expect(graceAFixer(null, { stripeSubscriptionId: "sub_1", statut }, maintenant)).toBeUndefined();
+    }
+  });
+});
+
+describe("avisEchecPaiement (US-13, #83)", () => {
+  it("premier refus d'un renouvellement, abonnement en retard → avis", () => {
+    expect(avisEchecPaiement({ billing_reason: "subscription_cycle", attempt_count: 1 }, "EN_RETARD")).toBe(true);
+  });
+
+  it("relances de Stripe → pas de 2e avis", () => {
+    for (const attempt_count of [2, 3, 8]) {
+      expect(avisEchecPaiement({ billing_reason: "subscription_cycle", attempt_count }, "EN_RETARD")).toBe(false);
+    }
+  });
+
+  it("premier paiement refusé (page de paiement de Stripe) → pas d'avis", () => {
+    expect(avisEchecPaiement({ billing_reason: "subscription_create", attempt_count: 1 }, "EN_RETARD")).toBe(false);
+  });
+
+  it("abonnement qui n'est pas en retard → pas d'avis", () => {
+    for (const statut of ["ACTIF", "IMPAYE", "ANNULE", "INCOMPLET"] as const) {
+      expect(avisEchecPaiement({ billing_reason: "subscription_cycle", attempt_count: 1 }, statut)).toBe(false);
     }
   });
 });
