@@ -2,12 +2,8 @@
 // « server-only », pas d'accès à la BD ni à Stripe), testées par Vitest. Les appels à Stripe sont
 // dans src/lib/services/abonnement.ts.
 
-import type { Abonnement } from "@prisma/client";
+import type { Abonnement, PlanAbonnement } from "@prisma/client";
 import type Stripe from "stripe";
-
-// 3,00 $ par mois avant taxes (section 3.4 du cahier). Doit correspondre au prix STRIPE_PRICE_AMIS
-// créé par « npm run stripe:prix-amis », qui utilise cette même constante.
-export const PRIX_AMIS_EN_CENTS = 300;
 
 export const MESSAGE_DEJA_ABONNE =
   "Vous êtes déjà un Ami du Rûcher. Utilisez « Gérer mon abonnement » pour modifier votre abonnement.";
@@ -77,22 +73,36 @@ export function adressesRetourAbonnement(origine: string): { success_url: string
 // Paramètres de la session Checkout en mode abonnement. utilisateurId est placé dans les métadonnées
 // de la session ET de l'abonnement : le webhook de #79 retrouve l'utilisateur à partir de
 // checkout.session.completed comme de invoice.paid ou customer.subscription.*.
+// Le prix vient du plan lu dans la base (#183) : price_data avec recurring, aucun identifiant price_…
+// à configurer. tax_behavior exclusive : montant avant taxes, comme les TaxRate ajoutés (RM-17).
 export function parametresSessionAbonnement(params: {
   clientStripeId: string;
-  prixId: string;
+  plan: Pick<PlanAbonnement, "nom" | "prixEnCents">;
   utilisateurId: string;
   tauxTaxes: string[];
   origine: string;
 }): Stripe.Checkout.SessionCreateParams {
-  const { clientStripeId, prixId, utilisateurId, tauxTaxes, origine } = params;
+  const { clientStripeId, plan, utilisateurId, tauxTaxes, origine } = params;
   const metadata = { utilisateurId };
   return {
     mode: "subscription",
     customer: clientStripeId,
-    line_items: [{ price: prixId, quantity: 1, ...(tauxTaxes.length > 0 && { tax_rates: tauxTaxes }) }],
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "cad",
+          unit_amount: plan.prixEnCents,
+          recurring: { interval: "month" },
+          tax_behavior: "exclusive",
+          product_data: { name: plan.nom },
+        },
+        ...(tauxTaxes.length > 0 && { tax_rates: tauxTaxes }),
+      },
+    ],
     client_reference_id: utilisateurId,
     metadata,
-    subscription_data: { metadata, description: "Amis du Rûcher" },
+    subscription_data: { metadata, description: plan.nom },
     locale: "fr-CA",
     ...adressesRetourAbonnement(origine),
   };

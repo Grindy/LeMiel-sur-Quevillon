@@ -72,7 +72,7 @@ describe("donneesAbonnement (#79)", () => {
     expect(donneesAbonnement(abonnement(modifs))?.annuleFinPeriode).toBe(attendu);
   });
 
-  it("prix et fin de période viennent du même élément : celui des Amis (revue #157)", () => {
+  it("prix et fin de période viennent du même élément : celui du prix enregistré (revue #157)", () => {
     const items = {
       data: [
         { current_period_end: FIN_PERIODE, price: { id: "price_autre" } },
@@ -84,7 +84,7 @@ describe("donneesAbonnement (#79)", () => {
     expect(donnees?.finPeriodeCourante).toEqual(new Date((FIN_PERIODE - 100) * 1000));
   });
 
-  it("sans prix des Amis connu : le premier élément, prix et période ensemble", () => {
+  it("sans prix enregistré : le premier élément, prix et période ensemble", () => {
     const items = {
       data: [
         { current_period_end: FIN_PERIODE - 100, price: { id: "price_amis" } },

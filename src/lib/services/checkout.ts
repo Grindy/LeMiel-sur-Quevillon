@@ -25,7 +25,8 @@ export async function creerSessionCheckout(params: {
   maintenant?: Date;
 }): Promise<string> {
   const { commande, utilisateur, origine, maintenant = new Date() } = params;
-  const metadata = { commandeId: commande.id };
+  // orderId : même valeur, nom demandé par l'énoncé du Laboratoire 2 (#183); le code lit commandeId
+  const metadata = { commandeId: commande.id, orderId: commande.id };
   // Client vérifié dans le compte Stripe de la clé : celui d'un autre compte ou d'un autre mode
   // (BD partagée) ferait refuser la session; il est alors oublié (revue #153)
   const clientStripeId = await clientStripeExistant(utilisateur);
