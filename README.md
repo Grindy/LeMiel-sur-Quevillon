@@ -34,7 +34,7 @@ npx prisma migrate deploy
 npx prisma db seed
 
 # 2. Objets Stripe du compte de test : copier chaque ligne NOM=valeur affichée dans .env
-npm run stripe:prix-amis     # STRIPE_PRICE_AMIS (abonnement 3,00 $/mois)
+#    (aucun prix à créer : les montants viennent de la base, envoyés à Stripe avec price_data)
 npm run stripe:taxes         # STRIPE_TAXE_TPS et STRIPE_TAXE_TVQ (taxes de l'abonnement)
 npm run stripe:portail       # STRIPE_PORTAIL_CONFIG (« Gérer mon abonnement »)
 
@@ -135,7 +135,7 @@ stateDiagram-v2
   ```
 
   Le terminal doit afficher `[200]` pour chaque événement relayé.
-- **Métadonnées** : chaque session Checkout porte `metadata.commandeId` (aussi sur le PaymentIntent et dans `client_reference_id`), l'identifiant de la commande dans la base : visible dans le *Dashboard* de Stripe sur le paiement.
+- **Métadonnées** : chaque paiement porte l'identifiant de la commande dans la base, dans `metadata.orderId` et `metadata.commandeId` (même valeur; aussi dans `client_reference_id`) : visible dans le *Dashboard* de Stripe sur le paiement. Un abonnement est relié au client par `metadata.utilisateurId`.
 
 | Scénario | Comment | Résultat attendu |
 |---|---|---|
