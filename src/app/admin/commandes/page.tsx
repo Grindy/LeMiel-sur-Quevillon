@@ -45,7 +45,7 @@ export default async function CommandesAdmin({ searchParams }: CommandesAdminPro
 
   return (
     <div className="accueil">
-      <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/reine-banniere.jpg" alt="Une reine abeille" />
 
       <div className="accueil-sections">
         <NavAdmin active="commandes" />
