@@ -11,12 +11,12 @@ export type PageAdmin = (typeof PAGES)[number]["cle"];
 
 export default function NavAdmin({ active }: { active: PageAdmin }) {
   return (
-    <nav className="nav-admin" aria-label="Administration">
+    <nav className="rangee-boutons" aria-label="Administration">
       {PAGES.map((page) => (
         <Link
           key={page.cle}
           href={page.href}
-          className={page.cle === active ? "onglet onglet-actif" : "onglet"}
+          className={page.cle === active ? "btn-nav btn-nav-actif" : "btn-nav"}
           aria-current={page.cle === active ? "page" : undefined}
         >
           {page.libelle}

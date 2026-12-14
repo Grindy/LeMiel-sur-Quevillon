@@ -53,14 +53,14 @@ export default async function CommandesAdmin({ searchParams }: CommandesAdminPro
         <section className="accueil-section" id="commandes">
           <h1 className="accueil-titre">Commandes</h1>
 
-          <nav className="filtres-statut" aria-label="Filtrer par statut">
+          <nav className="rangee-boutons" aria-label="Filtrer par statut">
             {filtresProposes.map(({ statut, libelle, nombre }) => {
               const actif = statut === filtres.statut;
               return (
                 <Link
                   key={statut ?? "toutes"}
                   href={adresseListe({ statut, page: 1 })}
-                  className={actif ? "onglet onglet-actif" : "onglet"}
+                  className={actif ? "btn-nav btn-nav-actif" : "btn-nav"}
                   aria-current={actif ? "page" : undefined}
                   scroll={false}
                 >
@@ -116,23 +116,19 @@ export default async function CommandesAdmin({ searchParams }: CommandesAdminPro
           </div>
 
           {nombrePages > 1 && (
-            <nav className="pagination" aria-label="Pages de la liste des commandes">
-              {pageCourante > 1 ? (
+            <nav className="rangee-boutons" aria-label="Pages de la liste des commandes">
+              {pageCourante > 1 && (
                 <Link href={adresseListe({ statut: filtres.statut, page: pageCourante - 1 })} className="btn-action">
                   Précédente
                 </Link>
-              ) : (
-                <span />
               )}
               <span>
                 Page {pageCourante} sur {nombrePages} ({total} commandes)
               </span>
-              {pageCourante < nombrePages ? (
+              {pageCourante < nombrePages && (
                 <Link href={adresseListe({ statut: filtres.statut, page: pageCourante + 1 })} className="btn-action">
                   Suivante
                 </Link>
-              ) : (
-                <span />
               )}
             </nav>
           )}

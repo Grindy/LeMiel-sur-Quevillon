@@ -1121,44 +1121,6 @@ h2 {
 
 /* ---------- Administration ---------- */
 
-/* Menu des pages d'administration et filtres par statut de /admin/commandes (#179) */
-.nav-admin,
-.filtres-statut {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.filtres-statut {
-  margin-bottom: 1rem;
-  padding-left: 1rem;
-}
-
-.onglet {
-  padding: 0.4rem 1rem;
-  border: 2px solid var(--color-brule);
-  border-radius: 2rem;
-  color: var(--color-encre);
-  text-decoration: none;
-}
-
-.onglet:hover {
-  background-color: var(--color-miel);
-}
-
-.onglet-actif {
-  background-color: var(--color-brule);
-  font-weight: bold;
-}
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
 /* La liste défile pour garder la page courte */
 .tableau-admin {
   max-height: 16rem;
