@@ -7,7 +7,9 @@
 // Loi canadienne anti-pourriel : un Ami peut refuser les communications dans « Mon compte »
 // (Utilisateur.recoitCommunications) sans annuler son abonnement; chaque courriel y mène.
 
-import { createHash } from "node:crypto";
+// Pas d'import de Node ici (ex. node:crypto) : CommunicationAmis (composant client) importe
+// SUJET_MAX et MESSAGE_MAX de ce module, et Next ajouterait un polyfill au JavaScript de /admin
+// (revue #169). L'empreinte du contenu est dans src/lib/cle-idempotence.ts.
 import type { Abonnement, CodePromo, Utilisateur } from "@prisma/client";
 import { estAmiDuRucher } from "./abonnement";
 
@@ -27,13 +29,7 @@ export const MESSAGE_DEJA_ENVOYEE =
 export type DonneesCommunication = { sujet: string; message: string; codePromoId: string | null };
 
 // ─── Un même contenu n'est envoyé qu'une fois à chaque Ami (#168) ───────────
-
-// Empreinte du contenu (SHA-256) : même sujet, même message et même code promo = même communication.
-// Calculée sur les données validées (espaces et retours de ligne déjà normalisés par
-// validerCommunication) : un espace de plus à la fin du sujet ne crée pas une autre communication.
-export function empreinteCommunication({ sujet, message, codePromoId }: DonneesCommunication): string {
-  return createHash("sha256").update(JSON.stringify([sujet, message, codePromoId])).digest("hex");
-}
+// (empreinte du contenu : empreinteCommunication(), src/lib/cle-idempotence.ts)
 
 // Destinataires qui n'ont pas encore reçu ce contenu, dans le même ordre. dejaServis : id des
 // utilisateurs notés dans EnvoiCommunication pour cette empreinte. Ne dépend pas de la position dans

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   destinatairesRestants,
-  empreinteCommunication,
   enPaquets,
   estCodeProposable,
   estDestinataire,
@@ -14,6 +13,7 @@ import {
   type CandidatCommunication,
   type CodeProposable,
 } from "./communication";
+import { empreinteCommunication } from "./cle-idempotence";
 
 const maintenant = new Date("2026-12-10T12:00:00Z");
 const demain = new Date("2026-12-11T12:00:00Z");

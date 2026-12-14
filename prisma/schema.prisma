@@ -82,7 +82,7 @@ model Utilisateur {
 // Pour un rappel, l'administrateur change le sujet (autre empreinte).
 model EnvoiCommunication {
   id            String   @id @default(cuid())
-  empreinte     String // SHA-256 du contenu (empreinteCommunication, src/lib/communication.ts)
+  empreinte     String // SHA-256 du contenu (empreinteCommunication, src/lib/cle-idempotence.ts)
   utilisateurId String
   envoyeLe      DateTime @default(now())
 

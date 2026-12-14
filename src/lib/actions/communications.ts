@@ -16,11 +16,11 @@ import {
   MESSAGE_CONFIRMATION_REQUISE,
   MESSAGE_DEJA_ENVOYEE,
   destinatairesRestants,
-  empreinteCommunication,
   estCodeProposable,
   messageEnvoi,
   validerCommunication,
 } from "@/lib/communication";
+import { empreinteCommunication } from "@/lib/cle-idempotence";
 import { envoyerCourriel, envoyerCourrielsGroupes, type Courriel } from "@/lib/courriel";
 import { genererCommunication, type CodeAnnonce, type ContenuCommunication } from "@/lib/courriels/communication";
 import { origineDuSite } from "@/lib/origine";
