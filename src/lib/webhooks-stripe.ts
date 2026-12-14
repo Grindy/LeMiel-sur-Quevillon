@@ -20,7 +20,8 @@ import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } fro
 import { utilisationsDepassees } from "@/lib/code-promo";
 import { envoyerCourriel } from "@/lib/courriel";
 import { genererRecuAbonnement } from "@/lib/courriels/recu-abonnement";
-import { analyserSessionTerminee } from "@/lib/paiement";
+import { env } from "@/lib/env";
+import { analyserSessionTerminee, paiementConforme } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
 import { analyserRemboursement } from "@/lib/remboursement";
 import { envoyerCourrielsCommande } from "@/lib/services/courriels-commande";
@@ -183,7 +184,7 @@ async function synchroniserAbonnement(
   // Appel à Stripe dans la transaction : traiterEvenementStripe lui donne un délai plus long que les
   // 5 s par défaut de Prisma (revue #157)
   const abonnement = await stripe().subscriptions.retrieve(abonnementId);
-  const donnees = donneesAbonnement(abonnement, process.env.STRIPE_PRICE_AMIS);
+  const donnees = donneesAbonnement(abonnement, env("STRIPE_PRICE_AMIS"));
   if (!donnees) {
     console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
     return null;
@@ -271,13 +272,22 @@ async function traiterPaiementCommande(
   const { commandeId, sessionId, paymentIntentId } = analyse;
   const commande = await tx.commande.findUnique({
     where: { id: commandeId },
-    select: { id: true, numero: true, statut: true, utilisateurId: true, codePromoId: true },
+    select: { id: true, numero: true, statut: true, utilisateurId: true, codePromoId: true, totalEnCents: true },
   });
   if (!commande) {
     console.warn(`Webhook Stripe : commande ${commandeId} de la session ${sessionId} introuvable.`);
     return;
   }
   if (commande.statut === "PAYEE" || commande.statut === "REMBOURSEE") return;
+
+  // Devise et montant vérifiés avant toute écriture (#172). Ne devrait pas arriver : la session est
+  // créée à partir de la commande. Journalisé sans erreur : un renvoi par Stripe n'y changerait rien.
+  if (!paiementConforme(analyse, commande.totalEnCents)) {
+    console.error(
+      `Webhook Stripe : session ${sessionId} payée ${analyse.montantEnCents} ${analyse.devise}, mais la commande n° ${commande.numero} vaut ${commande.totalEnCents} cad : commande NON marquée payée, à vérifier dans Stripe.`,
+    );
+    return;
+  }
 
   const identifiants = { stripeCheckoutSessionId: sessionId, stripePaymentIntentId: paymentIntentId };
 

@@ -6,13 +6,22 @@ export type SessionTerminee = {
   id: string;
   mode: string; // "payment", "subscription" ou "setup"
   payment_status: string; // "paid", "unpaid" ou "no_payment_required"
+  currency: string | null;
+  amount_total: number | null; // en cents
   payment_intent: string | { id: string } | null;
   client_reference_id: string | null;
   metadata: Record<string, string> | null;
 };
 
 export type AnalysePaiement =
-  | { type: "payee"; commandeId: string; sessionId: string; paymentIntentId: string | null }
+  | {
+      type: "payee";
+      commandeId: string;
+      sessionId: string;
+      paymentIntentId: string | null;
+      devise: string | null;
+      montantEnCents: number | null;
+    }
   // Session d'abonnement : traitée par traiterSessionAbonnement (src/lib/webhooks-stripe.ts, #79)
   | { type: "abonnement" }
   // Paiement pas encore reçu (moyen de paiement différé) : rien à faire, la carte est toujours « paid »
@@ -35,5 +44,16 @@ export function analyserSessionTerminee(session: SessionTerminee): AnalysePaieme
     commandeId,
     sessionId: session.id,
     paymentIntentId: typeof intention === "string" ? intention : (intention?.id ?? null),
+    devise: session.currency,
+    montantEnCents: session.amount_total,
   };
+}
+
+// Le montant payé doit être exactement le total enregistré, en dollars canadiens (#172) : sinon la
+// commande n'est pas marquée PAYEE, même si la session porte son identifiant.
+export function paiementConforme(
+  paiement: { devise: string | null; montantEnCents: number | null },
+  totalEnCents: number,
+): boolean {
+  return paiement.devise === "cad" && paiement.montantEnCents === totalEnCents;
 }
