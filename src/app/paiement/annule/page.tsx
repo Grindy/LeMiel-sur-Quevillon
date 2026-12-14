@@ -25,13 +25,26 @@ export default async function PaiementAnnule({ searchParams }: AnnuleProps) {
       : null;
 
   // Commande payée depuis (ex. autre onglet) : ne pas annoncer un paiement non finalisé
-  if (parametres.success && (etat?.statut === "PAYEE" || etat?.statut === "REMBOURSEE")) {
+  if (parametres.success && etat?.statut === "PAYEE") {
     const numero = parametres.data.commande;
     return (
       <PageRetour titre={`Commande n° ${numero}`} type="succes">
         <p>Le paiement de cette commande a déjà été reçu.</p>
         <Link href={`/compte/commandes/${numero}`} className="btn-action">
           Voir ma commande
+        </Link>
+      </PageRetour>
+    );
+  }
+
+  // Payée puis remboursée (stock insuffisant après l'annulation, RM-01, ou remboursement par un
+  // bénévole, RM-04) : même message que /paiement/succes, pas une page de réussite (revue #188)
+  if (parametres.success && etat?.statut === "REMBOURSEE") {
+    return (
+      <PageRetour titre="Commande remboursée" type="erreur">
+        <p>Le montant de la commande n° {parametres.data.commande} vous est remboursé au complet.</p>
+        <Link href="/panier" className="btn-action">
+          Retour au panier
         </Link>
       </PageRetour>
     );
