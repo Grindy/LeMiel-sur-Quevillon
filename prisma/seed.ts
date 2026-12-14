@@ -218,12 +218,13 @@ async function creerUtilisateurs() {
     include: { adresses: true },
   });
 
-  // Mathieu, administrateur (RM-08)
+  // Mathieu, administrateur (RM-08). Courriel de test de Clerk (« +clerk_test », comme Jimmy) : le
+  // correcteur s'inscrit avec cette adresse (code 424242) et obtient le rôle ADMINISTRATEUR (#177).
   const mathieu = await prisma.utilisateur.create({
     data: {
       prenom: "Mathieu",
       nom: "Gosselin",
-      courriel: "mathieu@exemple.com",
+      courriel: "mathieu+clerk_test@exemple.com",
       role: "ADMINISTRATEUR",
       creeLe: ilYA(90),
       adresses: {
