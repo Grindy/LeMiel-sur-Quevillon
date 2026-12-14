@@ -6,7 +6,7 @@ import {
   normaliserCodePostal,
   normaliserTelephone,
   validerAdresse,
-} from "@/lib/adresse";
+} from "@/lib/validation/adresse";
 
 // Adresse valide de la maquette « Mon compte »
 const adresse = {

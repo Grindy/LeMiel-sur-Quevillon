@@ -10,7 +10,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { etatDemo } from "@/lib/mode-demo";
-import { lireQuantite, MESSAGE_QUANTITE_INVALIDE, QUANTITE_MAX_LIGNE, verifierQuantitePanier } from "@/lib/panier";
+import { QUANTITE_MAX_LIGNE, verifierQuantitePanier } from "@/lib/panier";
 import {
   fusionDejaFaite,
   MESSAGE_LIGNE_PLEINE,
@@ -28,7 +28,9 @@ import {
 } from "@/lib/services/panier-invite";
 import { quantitesReservees } from "@/lib/services/reservation";
 import { obtenirSession } from "@/lib/session";
-import type { EtatAction } from "./etat";
+import { champsFormulaire, erreursParChamp } from "@/lib/validation/commun";
+import { schemaAjoutPanier, schemaChangementQuantite, schemaProduitId } from "@/lib/validation/panier";
+import { etatInvalide, type EtatAction } from "./etat";
 
 const ERREUR_PANIER: EtatAction = {
   ok: false,
@@ -52,10 +54,6 @@ async function avecReessai<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-function lireProduitId(valeur: unknown): string | null {
-  return typeof valeur === "string" && valeur !== "" ? valeur : null;
-}
-
 const PAS_DANS_LE_PANIER: EtatAction = { ok: false, message: "Ce produit n'est pas dans votre panier." };
 
 function revaliderPanier() {
@@ -63,12 +61,14 @@ function revaliderPanier() {
   revalidatePath("/produits"); // état du bouton « +🛒 » (#140)
 }
 
-// Formulaire d'une card du catalogue : champs « produitId » et « quantite ».
-// La quantité s'ajoute à celle déjà dans le panier; le total ne peut dépasser le stock (#54).
+// Formulaire d'une card du catalogue : champs « produitId » et « quantite » seulement (z.strictObject :
+// un champ en trop, comme un prix, est refusé, #174). La quantité s'ajoute à celle déjà dans le
+// panier; le total ne peut dépasser le stock (#54).
 export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  const produitId = lireProduitId(formData.get("produitId"));
-  const quantite = lireQuantite(formData.get("quantite"), 1);
-  if (!produitId || quantite === null) return { ok: false, message: MESSAGE_QUANTITE_INVALIDE };
+  const saisie = schemaAjoutPanier.safeParse(champsFormulaire(formData));
+  // Aucun ErreurChamp dans la card : tous les messages vont dans la boîte de messages
+  if (!saisie.success) return etatInvalide(erreursParChamp(saisie.error), []);
+  const { produitId, quantite } = saisie.data;
 
   const session = await obtenirSession();
   if (!session) return ajouterAuPanierInvite(produitId, quantite);
@@ -119,9 +119,10 @@ export async function ajouterAuPanier(_etat: EtatAction, formData: FormData): Pr
 // Sélecteur de quantité d'une ligne du panier. 0 retire la ligne. Une baisse est toujours permise
 // (même si le produit est devenu épuisé); une hausse est vérifiée selon le stock (#54).
 export async function changerQuantite(produitId: string, quantite: number): Promise<EtatAction> {
-  const id = lireProduitId(produitId);
-  const nouvelle = lireQuantite(quantite, 0);
-  if (!id || nouvelle === null) return { ok: false, message: MESSAGE_QUANTITE_INVALIDE };
+  // Arguments venus du navigateur, validés comme un formulaire (#174)
+  const saisie = schemaChangementQuantite.safeParse({ produitId, quantite });
+  if (!saisie.success) return etatInvalide(erreursParChamp(saisie.error), []);
+  const { produitId: id, quantite: nouvelle } = saisie.data;
   if (nouvelle === 0) return retirerDuPanier(id);
 
   const session = await obtenirSession();
@@ -164,8 +165,9 @@ export async function changerQuantite(produitId: string, quantite: number): Prom
 
 // Bouton ✕ d'une ligne du panier
 export async function retirerDuPanier(produitId: string): Promise<EtatAction> {
-  const id = lireProduitId(produitId);
-  if (!id) return PAS_DANS_LE_PANIER;
+  const saisie = schemaProduitId.safeParse(produitId);
+  if (!saisie.success) return PAS_DANS_LE_PANIER;
+  const id = saisie.data;
 
   const session = await obtenirSession();
   if (!session) {

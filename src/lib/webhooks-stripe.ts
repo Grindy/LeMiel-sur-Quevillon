@@ -20,7 +20,6 @@ import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } fro
 import { utilisationsDepassees } from "@/lib/code-promo";
 import { envoyerCourriel } from "@/lib/courriel";
 import { genererRecuAbonnement } from "@/lib/courriels/recu-abonnement";
-import { env } from "@/lib/env";
 import { analyserSessionTerminee, paiementConforme } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
 import { analyserRemboursement } from "@/lib/remboursement";
@@ -184,11 +183,6 @@ async function synchroniserAbonnement(
   // Appel à Stripe dans la transaction : traiterEvenementStripe lui donne un délai plus long que les
   // 5 s par défaut de Prisma (revue #157)
   const abonnement = await stripe().subscriptions.retrieve(abonnementId);
-  const donnees = donneesAbonnement(abonnement, env("STRIPE_PRICE_AMIS"));
-  if (!donnees) {
-    console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
-    return null;
-  }
 
   // metadata.utilisateurId est placé par #78 (session et abonnement); sinon le client Stripe
   const selection = { id: true, prenom: true, courriel: true, anonymiseLe: true } as const;
@@ -208,8 +202,14 @@ async function synchroniserAbonnement(
   await tx.$queryRaw`SELECT id FROM "Utilisateur" WHERE id = ${utilisateur.id} FOR UPDATE`;
   const existant = await tx.abonnement.findUnique({
     where: { utilisateurId: utilisateur.id },
-    select: { stripeSubscriptionId: true, graceJusquA: true },
+    select: { stripeSubscriptionId: true, stripePriceId: true, graceJusquA: true },
   });
+  const prixConnu = existant?.stripeSubscriptionId === abonnement.id ? existant.stripePriceId : undefined;
+  const donnees = donneesAbonnement(abonnement, prixConnu);
+  if (!donnees) {
+    console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
+    return null;
+  }
   if (decisionEnregistrement(existant, donnees) === "ignorer") {
     console.warn(
       existant

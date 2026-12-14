@@ -27,9 +27,9 @@ Liste à cocher pour passer les paiements du **mode test** au **mode réel**, av
 
 Règle à remettre à ce moment-là : accepter une clé réelle **seulement** si `NODE_ENV=production` **et** `VERCEL_ENV=production`, c'est-à-dire sur le déploiement de production de Vercel. Partout ailleurs (postes, déploiements de prévisualisation), il exige une clé de test : on ne peut pas débiter une vraie carte par erreur.
 
-## 3. Prix de l'abonnement et portail client en mode réel
+## 3. Portail client en mode réel
 
-Les scripts `stripe:prix-amis` et `stripe:portail` sont les mêmes qu'en test. On les lance **une fois** depuis un poste, avec la clé réelle saisie à l'invite, sans l'écrire dans un fichier ni dans l'historique du terminal.
+Le prix de l'abonnement vient de la base (table `PlanAbonnement`, #183) : rien à créer. Le script `stripe:portail` est le même qu'en test. On le lance **une fois** depuis un poste, avec la clé réelle saisie à l'invite, sans l'écrire dans un fichier ni dans l'historique du terminal.
 
 Dans **Git Bash**, à la racine du projet :
 
@@ -37,20 +37,17 @@ Dans **Git Bash**, à la racine du projet :
 # 1. Saisir la clé sk_live_… (rien ne s'affiche pendant la saisie), puis Entrée
 read -rs -p "Clé secrète RÉELLE (sk_live_…) : " STRIPE_SECRET_KEY && export STRIPE_SECRET_KEY && echo
 
-# 2. Lancer les deux scripts. NODE_ENV et VERCEL_ENV lèvent volontairement le verrou de la clé de test,
-#    pour ces deux commandes seulement. La clé saisie a priorité sur celle de .env (dotenv ne remplace
+# 2. Lancer le script. NODE_ENV et VERCEL_ENV lèvent volontairement le verrou de la clé de test,
+#    pour cette commande seulement. La clé saisie a priorité sur celle de .env (dotenv ne remplace
 #    pas une variable déjà définie).
-NODE_ENV=production VERCEL_ENV=production npm run stripe:prix-amis
 NODE_ENV=production VERCEL_ENV=production npm run stripe:portail
 
 # 3. Effacer la clé du terminal
 unset STRIPE_SECRET_KEY
 ```
 
-- [ ] Noter la valeur `STRIPE_PRICE_AMIS=price_…` affichée (prix réel, différent de celui du test).
 - [ ] Noter la valeur `STRIPE_PORTAIL_CONFIG=bpc_…` affichée (portail réel).
-- [ ] **Ne pas** copier ces deux valeurs dans `.env` : elles vont dans Vercel (étape 6). Le `.env` de chaque poste garde les valeurs du test.
-- [ ] Vérifier dans le tableau de bord (mode réel) : **Product catalog** → « Amis du Rûcher », 3,00 $ CAD par mois.
+- [ ] **Ne pas** copier cette valeur dans `.env` : elle va dans Vercel (étape 6). Le `.env` de chaque poste garde les valeurs du test.
 
 Fermer le terminal si un doute subsiste sur la clé (la variable disparaît avec lui).
 
@@ -79,7 +76,6 @@ Vercel → projet → **Settings → Environment Variables**. Chaque variable a 
 | Variable | Production | Preview et Development |
 |---|---|---|
 | `STRIPE_SECRET_KEY` | `sk_live_…` (étape 2) | `sk_test_…` |
-| `STRIPE_PRICE_AMIS` | prix réel (étape 3) | prix de test |
 | `STRIPE_PORTAIL_CONFIG` | portail réel (étape 3) | portail de test |
 | `STRIPE_WEBHOOK_SECRET` | secret de l'endpoint réel (étape 5) | secret d'un endpoint de test, si les prévisualisations reçoivent des webhooks |
 | `SEUIL_TAXES_CENTS` | **ne pas définir** (30 000 $ par défaut, RM-17) | facultatif |

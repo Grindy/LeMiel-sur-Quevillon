@@ -8,7 +8,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { MESSAGE_HORS_ZONE } from "@/lib/adresse";
+import { MESSAGE_HORS_ZONE } from "@/lib/validation/adresse";
 import { MESSAGE_CODE_INVALIDE, verifierCodePromo } from "@/lib/code-promo";
 import {
   construireCommande,
@@ -28,6 +28,7 @@ import { libererReservation, reserverProduit } from "@/lib/services/reservation"
 import { ventesBrutesAnnee } from "@/lib/services/ventes";
 import { obtenirSession } from "@/lib/session";
 import { anneeCivile } from "@/lib/taxes";
+import { identifiant } from "@/lib/validation/commun";
 
 export type ResultatCommande =
   | { ok: true; message: string; commandeId: string; numero: number; urlPaiement: string }
@@ -40,9 +41,8 @@ export async function creerCommande(adresseId: string): Promise<ResultatCommande
   const session = await obtenirSession();
   if (!session) return { ok: false, message: "Connectez-vous pour passer une commande." };
   const utilisateurId = session.utilisateur.id;
-  if (typeof adresseId !== "string" || adresseId === "") {
-    return { ok: false, message: MESSAGE_ADRESSE_INTROUVABLE };
-  }
+  // Argument venu du navigateur, validé (#174) : une valeur inventée donne « introuvable »
+  if (!identifiant.safeParse(adresseId).success) return { ok: false, message: MESSAGE_ADRESSE_INTROUVABLE };
   // ENF-04 : 10 « Payer » par minute au plus (chaque essai crée une session Stripe). Après les
   // vérifications qui ne touchent ni la BD ni Stripe, qui ne consomment donc pas le quota.
   if (!(await requetePermise("paiement", utilisateurId))) return { ok: false, message: MESSAGE_TROP_DE_REQUETES };

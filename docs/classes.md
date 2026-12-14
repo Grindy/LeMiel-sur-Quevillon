@@ -158,6 +158,18 @@ classDiagram
     +donneAcces() Boolean
   }
 
+  class PlanAbonnement {
+    -String id
+    -String cle
+    -String nom
+    -String description
+    -int prixEnCents
+    -String[] avantages
+    -Boolean actif
+    -DateTime creeLe
+    -DateTime modifieLe
+  }
+
   class EnvoiCommunication {
     -String id
     -String empreinte
@@ -245,7 +257,9 @@ classDiagram
 
 `EnvoiCommunication` note chaque communication aux Amis du Rûcher reçue (US-18, #168) : une ligne par Ami et par contenu (`empreinte` du sujet, du message et du code promo, unique avec l'utilisateur). Un même contenu n'est envoyé qu'une fois à chaque Ami, même si l'envoi est recommencé après une erreur.
 
-Contraintes CHECK de la base (migration `20261214190000_contraintes_check`) : `quantiteDisponible`, prix et montants ≥ 0, `quantite` ≥ 1, `pourcentage` de 1 à 100.
+Contraintes CHECK de la base (migration `20261214190000_contraintes_check`) : `quantiteDisponible`, prix et montants ≥ 0, `quantite` ≥ 1, `pourcentage` de 1 à 100. `PlanAbonnement.prixEnCents` > 0 (migration `20261214230000_plan_abonnement`).
+
+`PlanAbonnement` n'a pas de relation : c'est le plan offert sur `/amis-du-rucher` (prix et avantages, #181). Un abonné garde le prix de son abonnement Stripe si celui du plan change.
 
 `PaiementAbonnement` n'a pas de relation : c'est le registre des paiements d'abonnement reçus par le webhook `invoice.paid` (une ligne par facture Stripe), comptés dans les ventes de l'année du seuil de taxes (RM-17, #111), même après la suppression du compte.
 

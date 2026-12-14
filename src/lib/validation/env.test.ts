@@ -26,9 +26,9 @@ describe("validerEnv (#171)", () => {
   });
 
   it("une valeur d'exemple compte comme absente", () => {
-    expect(validerEnv({ ...base, RESEND_API_KEY: "re_...", STRIPE_PRICE_AMIS: "price_..." })).toMatchObject({
+    expect(validerEnv({ ...base, RESEND_API_KEY: "re_...", STRIPE_TAXE_TPS: "txr_..." })).toMatchObject({
       RESEND_API_KEY: undefined,
-      STRIPE_PRICE_AMIS: undefined,
+      STRIPE_TAXE_TPS: undefined,
     });
     expect(() => validerEnv({ ...base, STRIPE_WEBHOOK_SECRET: "whsec_..." })).toThrow(/STRIPE_WEBHOOK_SECRET/);
   });

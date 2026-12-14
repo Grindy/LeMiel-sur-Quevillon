@@ -11,6 +11,7 @@ import SupprimerCompte from "./SupprimerCompte";
 import { obtenirSession } from "@/lib/session";
 import { listerAdresses } from "@/lib/services/adresses";
 import { listerCommandes } from "@/lib/services/commandes";
+import { obtenirPlanAmis } from "@/lib/services/plans";
 import { formaterDate, formaterPrix, libelleStatutCommande } from "@/lib/format";
 import { MESSAGE_PAIEMENT_A_REGLER } from "@/lib/portail";
 
@@ -24,9 +25,10 @@ export default async function Compte() {
   if (!session) redirect("/connexion");
 
   const { utilisateur, estAbonne, abonnementAGerer } = session;
-  const [adresses, commandes] = await Promise.all([
+  const [adresses, commandes, plan] = await Promise.all([
     listerAdresses(utilisateur.id),
     listerCommandes(utilisateur.id),
+    obtenirPlanAmis(),
   ]);
 
   return (
@@ -125,9 +127,10 @@ export default async function Compte() {
               <>
                 <div>
                   <p>
-                    Vous n&apos;êtes pas encore un Ami du Rûcher. Pour 3,00 $ par mois, soutenez
-                    l&apos;apiculture dans le Nord-du-Québec et recevez nos nouvelles et offres
-                    exclusives.
+                    Vous n&apos;êtes pas encore un Ami du Rûcher.{" "}
+                    {plan && `Pour ${formaterPrix(plan.prixEnCents)} par mois avant taxes, soutenez`}
+                    {!plan && "Soutenez"} l&apos;apiculture dans le Nord-du-Québec et recevez nos
+                    nouvelles et offres exclusives.
                   </p>
                 </div>
                 <Link href="/amis-du-rucher" className="btn-action">

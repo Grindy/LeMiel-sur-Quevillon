@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Banniere from "../components/Banniere";
-import Popup from "../components/Popup";
 import QuantitePanier from "./QuantitePanier";
 import LivraisonEtPaiement from "./LivraisonEtPaiement";
 import CodePromoPanier from "./CodePromoPanier";
@@ -9,25 +8,15 @@ import { codePromoDuPanier, pourcentageDuCode } from "@/lib/services/codes-promo
 import { obtenirSession } from "@/lib/session";
 import { calculerRecapitulatif, obtenirPanier } from "@/lib/services/panier";
 import { listerAdresses } from "@/lib/services/adresses";
-import { obtenirCommandeDeSession } from "@/lib/services/commandes";
-import { etatPaiementNonFinalise } from "@/lib/services/checkout";
 import { MESSAGE_MONTANT_MINIMUM, sousMontantMinimum } from "@/lib/checkout";
-import { formaterHeure, formaterPrix, libelleSaison, lireNumeroCommande } from "@/lib/format";
+import { formaterPrix, libelleSaison } from "@/lib/format";
 import { verifierQuantitePanier } from "@/lib/panier";
 
 export const metadata: Metadata = {
   title: "Mon panier | LeMiel-sur-Quévillon",
 };
 
-type PanierProps = {
-  // Retour de Stripe : ?paiement=succes&session_id=cs_… ou ?paiement=abandon&commande=12
-  searchParams: Promise<{ paiement?: string; session_id?: string | string[]; commande?: string | string[] }>;
-};
-
-export default async function Panier({ searchParams }: PanierProps) {
-  const { paiement, session_id, commande } = await searchParams;
-  const sessionStripe = typeof session_id === "string" ? session_id : undefined;
-  const numeroCommande = typeof commande === "string" ? lireNumeroCommande(commande) : null;
+export default async function Panier() {
   const session = await obtenirSession();
   const lignes = await obtenirPanier(session?.utilisateur.id ?? null);
   // Code promo du panier, revérifié à chaque affichage (US-19) : un code devenu invalide ne donne
@@ -165,105 +154,6 @@ export default async function Panier({ searchParams }: PanierProps) {
           </div>
         </section>
       </div>
-
-      {paiement && <PopupPaiement paiement={paiement} sessionStripe={sessionStripe} numeroCommande={numeroCommande} />}
     </div>
   );
-}
-
-// Popups des maquettes affichées au retour de Stripe (#65, #68, #64)
-async function PopupPaiement({
-  paiement,
-  sessionStripe,
-  numeroCommande,
-}: {
-  paiement: string;
-  sessionStripe?: string;
-  numeroCommande: number | null;
-}) {
-  if (paiement === "succes") {
-    // Confirmation (maquette LMSQConfirmation, #65) : commande de la session Stripe du retour
-    const session = await obtenirSession();
-    const commande =
-      session && sessionStripe ? await obtenirCommandeDeSession(session.utilisateur.id, sessionStripe) : null;
-    // Commande annulée payée quand même, et remboursée faute de stock (#63, RM-01) : pas de reçu
-    if (commande?.statut === "REMBOURSEE") {
-      return (
-        <Popup titre="Commande remboursée" type="erreur" fermerHref="/panier">
-          <p>
-            Commande #{commande.numero} : un produit n&apos;était plus en stock au moment de la confirmation de
-            votre paiement. Le montant de {formaterPrix(commande.totalEnCents)} vous est remboursé au complet.
-          </p>
-        </Popup>
-      );
-    }
-    // Le reçu n'est annoncé que pour une commande PAYEE. Le client peut revenir de Stripe avant le
-    // webhook (#63) : commande encore EN_ATTENTE, ou ANNULEE (2e « Payer ») en attendant que le
-    // webhook réserve de nouveau son stock ou la rembourse (revue #152).
-    const enConfirmation = commande?.statut !== "PAYEE";
-    return (
-      <Popup titre={`Merci de votre commande${session ? ` ${session.utilisateur.prenom}` : ""}!`} type="succes" fermerHref="/">
-        {commande && (
-          <>
-            <p>
-              Commande #{commande.numero}
-              <br />
-              {formaterPrix(commande.totalEnCents)}
-            </p>
-            <ul className="popup-liste">
-              {commande.lignes.map((l) => (
-                <li key={l.id}>
-                  {l.quantite} × {l.nomProduit} ({l.formatProduit})
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {session && (
-          <p>
-            {enConfirmation
-              ? "Votre paiement est en cours de confirmation. Le reçu sera envoyé par courriel à l'adresse :"
-              : "Reçu envoyé par courriel à l'adresse :"}
-            <br />
-            {session.utilisateur.courriel}
-          </p>
-        )}
-      </Popup>
-    );
-  }
-
-  if (paiement === "abandon") {
-    // Retour par le lien de Stripe (cancel_url) : carte refusée (#68, maquette LMSQRefus) ou simple
-    // abandon (maquette LMSQAbandon). Stripe garde le client sur sa page après un refus : c'est la
-    // dernière erreur de paiement de la session qui distingue les deux cas.
-    const session = await obtenirSession();
-    const etat = session && numeroCommande ? await etatPaiementNonFinalise(session.utilisateur.id, numeroCommande) : null;
-    // Réservée seulement si l'heure de fin n'est pas passée : Stripe peut envoyer
-    // checkout.session.expired quelques minutes après l'expiration (et jamais en local sans
-    // npm run stripe:ecouter), donc la commande peut encore être EN_ATTENTE après expireLe.
-    const reserve = etat?.statut === "EN_ATTENTE" && etat.expireLe > new Date();
-
-    if (etat?.refus) {
-      return (
-        <Popup titre="Carte refusée" type="erreur" fermerHref="/panier">
-          <p>{etat.refus}</p>
-          {reserve && (
-            <p>Le contenu de votre panier est réservé jusqu&apos;à {formaterHeure(etat.expireLe)}.</p>
-          )}
-        </Popup>
-      );
-    }
-    return (
-      <Popup titre="Paiement abandonné" type="erreur" fermerHref="/panier">
-        <p>
-          Votre paiement n&apos;a pas été finalisé.{" "}
-          {reserve
-            ? `Le contenu de votre panier est réservé jusqu'à ${formaterHeure(etat.expireLe)}.`
-            : "Vous pouvez reprendre le paiement à partir de votre panier."}
-        </p>
-      </Popup>
-    );
-  }
-
-  return null;
 }
