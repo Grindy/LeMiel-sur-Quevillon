@@ -12,6 +12,10 @@ import { anneeCivile } from "@/lib/taxes";
 
 export const ANNEE_MINIMALE = 2020;
 export const LONGUEUR_MAX = { nom: 80, format: 30, description: 2000 } as const;
+// Maximums réalistes, loin sous la limite des colonnes Int de la BD (2 147 483 647) : au-delà, Prisma
+// refuserait la valeur sans que le formulaire puisse dire quel champ corriger
+export const QUANTITE_MAX_PRODUIT = 1_000_000;
+export const PRIX_MAX_EN_CENTS = 10_000_000; // 100 000 $
 const SAISONS = ["PRINTEMPS", "ETE", "AUTOMNE", "HIVER"] as const satisfies readonly Saison[];
 
 export type ModeProduit = "creation" | "modification";
@@ -44,7 +48,7 @@ const texteRequis = (libelle: string, longueurMax: number, feminin = false) => {
 };
 
 // Nombre entier saisi dans un champ texte (FormData), entre min et max inclus.
-const entier = (libelle: string, min: number, max: number, messageBornes: string) =>
+const entier = (libelle: string, min: number, max: number, messageMin: string, messageMax = messageMin) =>
   z
     .string({ error: `${libelle} est requise.` })
     .transform((texte) => texte.trim())
@@ -52,9 +56,9 @@ const entier = (libelle: string, min: number, max: number, messageBornes: string
       z
         .string()
         .min(1, `${libelle} est requise.`)
-        .regex(/^\d+$/, `${libelle} doit être un nombre entier.`)
+        .regex(/^\d+(\.0+)?$/, `${libelle} doit être un nombre entier.`)
         .transform(Number)
-        .pipe(z.number().min(min, messageBornes).max(max, messageBornes)),
+        .pipe(z.number().min(min, messageMin).max(max, messageMax)),
     );
 
 // Case à cocher : présente (« on ») si cochée, absente si décochée.
@@ -88,15 +92,20 @@ export function schemaProduit(mode: ModeProduit, maintenant: Date = new Date()) 
           });
           return z.NEVER;
         }
+        if (cents > PRIX_MAX_EN_CENTS) {
+          contexte.addIssue({ code: "custom", message: "Le prix unitaire ne doit pas dépasser 100 000 $." });
+          return z.NEVER;
+        }
         return cents;
       }),
     quantiteDisponible: entier(
       "La quantité disponible",
       quantiteMin,
-      Number.MAX_SAFE_INTEGER,
+      QUANTITE_MAX_PRODUIT,
       mode === "creation"
         ? "La quantité disponible doit être d'au moins 1."
         : "La quantité disponible ne peut pas être négative.",
+      "La quantité disponible ne doit pas dépasser 1 000 000.",
     ),
     saison: z.enum(SAISONS, { error: "La saison est invalide." }),
     annee: entier(

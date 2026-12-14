@@ -8,6 +8,7 @@ import { tarifPlan } from "@/lib/plan";
 import { MESSAGE_PLAN_INDISPONIBLE, sessionAbonnementPayee } from "@/lib/services/abonnement";
 import { obtenirPlanAmis, taxesSurPlan } from "@/lib/services/plans";
 import { obtenirSession } from "@/lib/session";
+import { lireRetourAbonnement } from "@/lib/validation/parametres";
 
 export const metadata: Metadata = {
   title: "Amis du Rûcher | LeMiel-sur-Quévillon",
@@ -16,15 +17,16 @@ export const metadata: Metadata = {
 type AmisDuRucherProps = {
   // Retour de Stripe après la page de paiement de l'abonnement (#78) :
   // ?abonnement=succes&session_id=cs_… | ?abonnement=abandon
-  searchParams: Promise<{ abonnement?: string; session_id?: string | string[] }>;
+  searchParams: Promise<{ abonnement?: string | string[]; session_id?: string | string[] }>;
 };
 
 export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) {
-  const { abonnement, session_id } = await searchParams;
+  // Paramètres validés avec Zod (#174) : une valeur invalide est ignorée (src/lib/validation/parametres.ts)
+  const { abonnement, session_id } = lireRetourAbonnement(await searchParams);
   const session = await obtenirSession();
   // Remerciement seulement pour un abonnement payé de cet utilisateur (revue #153)
   const paye =
-    abonnement === "succes" && session && typeof session_id === "string"
+    abonnement === "succes" && session && session_id
       ? await sessionAbonnementPayee(session.utilisateur.id, session_id)
       : false;
 
@@ -114,7 +116,15 @@ export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) 
 
 // Popups au retour de Stripe (#78). L'abonnement n'est enregistré que par le webhook (#79, RM-15) :
 // au retour, il peut ne pas être encore actif, d'où « en cours de confirmation ».
-function PopupAbonnement({ abonnement, paye, prenom }: { abonnement: string; paye: boolean; prenom?: string }) {
+function PopupAbonnement({
+  abonnement,
+  paye,
+  prenom,
+}: {
+  abonnement: "succes" | "abandon";
+  paye: boolean;
+  prenom?: string;
+}) {
   if (abonnement === "succes" && paye) {
     return (
       <Popup titre={`Merci de votre soutien${prenom ? ` ${prenom}` : ""}!`} type="succes" fermerHref="/amis-du-rucher">

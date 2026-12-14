@@ -5,6 +5,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import { unstable_rethrow } from "next/navigation";
 import type { EtatAction } from "@/lib/actions/etat";
 import BoiteMessages from "./BoiteMessages";
+import { FournisseurErreurs } from "./ErreurChamp";
 
 type Action = (etat: EtatAction, formData: FormData) => Promise<EtatAction>;
 
@@ -96,9 +97,10 @@ export default function Formulaire({
     <>
       <form ref={formulaire} action={actionSansJs} onSubmit={soumettre} className={className} aria-busy={enCours}>
         {/* Désactive tous les boutons et champs pendant l'envoi (#184). Les données sont lues avant, dans
-            soumettre. .formulaire-contenu ne change pas la mise en page du formulaire. */}
+            soumettre. .formulaire-contenu ne change pas la mise en page du formulaire. Erreurs de
+            validation affichées sous chaque champ par ErreurChamp (#174). */}
         <fieldset disabled={enCours} className="formulaire-contenu">
-          {children}
+          <FournisseurErreurs erreurs={etat?.erreurs}>{children}</FournisseurErreurs>
         </fieldset>
       </form>
       <BoiteMessages etat={etat} />

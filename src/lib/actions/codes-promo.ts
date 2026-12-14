@@ -9,13 +9,13 @@ import {
   MESSAGE_CODE_CONNEXION,
   MESSAGE_CODE_DEJA_APPLIQUE,
   MESSAGE_CODE_INVALIDE,
-  normaliserCode,
   verifierCodePromo,
 } from "@/lib/code-promo";
 import { MESSAGE_PANIER_VIDE } from "@/lib/commande";
 import { prisma } from "@/lib/prisma";
 import { utilisationsEnCours } from "@/lib/services/codes-promo";
 import { obtenirSession } from "@/lib/session";
+import { schemaSaisieCode } from "@/lib/validation/code-promo";
 import type { EtatAction } from "./etat";
 
 const ERREUR_CODE: EtatAction = { ok: false, message: "Le code n'a pas pu être appliqué. Veuillez réessayer." };
@@ -28,8 +28,10 @@ export async function appliquerCodePromo(_etat: EtatAction, formData: FormData):
   if (!session) return { ok: false, message: MESSAGE_CODE_CONNEXION };
   const utilisateurId = session.utilisateur.id;
 
-  const saisie = normaliserCode(formData.get("code"));
-  if (!saisie) return { ok: false, message: MESSAGE_CODE_INVALIDE };
+  // Format vérifié avant de lire la BD (#174) : majuscules, 3 à 30 lettres ou chiffres
+  const lecture = schemaSaisieCode.safeParse(formData.get("code"));
+  if (!lecture.success) return { ok: false, message: MESSAGE_CODE_INVALIDE };
+  const saisie = lecture.data;
 
   try {
     const pourcentage = await prisma.$transaction(async (tx) => {

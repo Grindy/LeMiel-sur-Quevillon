@@ -8,11 +8,16 @@ import { definirAdresseParDefaut, modifierAdresse, supprimerAdresse } from "@/li
 import type { EtatAction } from "@/lib/actions/etat";
 import BoiteMessages from "../components/BoiteMessages";
 import ChampsAdresse from "../components/ChampsAdresse";
+import { FournisseurErreurs } from "../components/ErreurChamp";
+import type { ErreursChamps } from "@/lib/validation/commun";
 
 // « Vos adresses » : une card par adresse; l'étoile choisit l'adresse par défaut (US-25),
 // l'engrenage ouvre le formulaire de modification et le ✕ supprime l'adresse
 export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
   const [enModification, setEnModification] = useState<string | null>(null);
+  // Refus de validation de la dernière modification, avec l'adresse envoyée : ses erreurs ne
+  // s'affichent que dans le formulaire de cette adresse, et disparaissent quand on le ferme
+  const [refus, setRefus] = useState<{ adresseId: string; erreurs: ErreursChamps } | null>(null);
   const adresseModifiee = adresses.find((a) => a.id === enModification);
 
   // Étoile, ✕ et formulaire de modification partagent une seule boîte de messages, sous les cards :
@@ -27,6 +32,7 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
           const resultat = await modifierAdresse(etat, formData);
           // En cas d'erreur, le formulaire reste ouvert pour corriger l'adresse
           if (resultat?.ok) setEnModification(null);
+          setRefus(resultat?.erreurs ? { adresseId: String(formData.get("adresseId")), erreurs: resultat.erreurs } : null);
           return resultat;
         }
         default:
@@ -35,6 +41,12 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
     },
     null,
   );
+
+  // Engrenage, « Annuler » : les erreurs de l'ancienne saisie ne concernent plus le formulaire affiché
+  function ouvrir(adresseId: string | null) {
+    setEnModification(adresseId);
+    setRefus(null);
+  }
 
   // React vide un <form action={…}> après chaque envoi, même quand l'action renvoie une erreur :
   // la saisie du formulaire de modification serait perdue. Comme dans Formulaire, on l'envoie
@@ -92,7 +104,7 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
               <button
                 type="button"
                 className="btn-icone"
-                onClick={() => setEnModification(adresse.id)}
+                onClick={() => ouvrir(adresse.id)}
                 aria-label={`Modifier l'adresse ${adresse.ligne1}`}
                 aria-expanded={enModification === adresse.id}
               >
@@ -117,7 +129,8 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
       </div>
 
       {/* Résultat de l'étoile, de la suppression ou de la modification (« Messages d'erreurs ici » de la maquette) */}
-      <BoiteMessages etat={etatAdresses} />
+      {/* « Voyez les messages sous les champs » disparaît avec ces messages */}
+      <BoiteMessages etat={etatAdresses?.erreurs && !refus ? null : etatAdresses} />
 
       {/* Formulaire de modification, visible après un clic sur l'engrenage */}
       {adresseModifiee && (
@@ -131,9 +144,12 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
             aria-busy={enCours}
           >
             <input type="hidden" name="adresseId" value={adresseModifiee.id} />
-            <ChampsAdresse adresse={adresseModifiee} />
+            {/* Erreurs de validation sous chaque champ (#174) */}
+            <FournisseurErreurs erreurs={refus?.adresseId === adresseModifiee.id ? refus.erreurs : undefined}>
+              <ChampsAdresse adresse={adresseModifiee} />
+            </FournisseurErreurs>
             <div className="rangee-boutons">
-              <button type="button" className="btn-action" onClick={() => setEnModification(null)} disabled={enCours}>
+              <button type="button" className="btn-action" onClick={() => ouvrir(null)} disabled={enCours}>
                 Annuler
               </button>
               <button type="submit" name="operation" value="modifier" className="btn-action" disabled={enCours}>
