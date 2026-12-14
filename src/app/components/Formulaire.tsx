@@ -59,14 +59,24 @@ export default function Formulaire({
   }, null);
   const etat = envoiJs ? etatEnvoi : etatSansJs;
   const formulaire = useRef<HTMLFormElement>(null);
+  const dernierBouton = useRef<HTMLElement | null>(null);
 
   function soumettre(evenement: FormEvent<HTMLFormElement>) {
     evenement.preventDefault();
+    if (enCours) return; // un envoi à la fois (#184)
     const bouton = (evenement.nativeEvent as SubmitEvent).submitter;
+    dernierBouton.current = bouton;
     const donnees = new FormData(evenement.currentTarget, bouton);
     setEnvoiJs(true);
     startTransition(() => envoyer(donnees));
   }
+
+  // Un bouton désactivé perd le focus : on le lui rend à la fin de l'envoi (clavier, lecteur d'écran),
+  // sauf si la personne est passée à un autre élément
+  useEffect(() => {
+    if (!enCours && document.activeElement === document.body) dernierBouton.current?.focus({ preventScroll: true });
+    if (!enCours) dernierBouton.current = null;
+  }, [enCours]);
 
   // Après une réussite : les champs reprennent leurs valeurs par défaut (formulaire de création vide,
   // formulaire de modification avec les valeurs enregistrées)
@@ -85,7 +95,11 @@ export default function Formulaire({
   return (
     <>
       <form ref={formulaire} action={actionSansJs} onSubmit={soumettre} className={className} aria-busy={enCours}>
-        {children}
+        {/* Désactive tous les boutons et champs pendant l'envoi (#184). Les données sont lues avant, dans
+            soumettre. .formulaire-contenu ne change pas la mise en page du formulaire. */}
+        <fieldset disabled={enCours} className="formulaire-contenu">
+          {children}
+        </fieldset>
       </form>
       <BoiteMessages etat={etat} />
     </>

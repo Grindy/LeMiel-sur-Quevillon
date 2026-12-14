@@ -401,6 +401,17 @@ h2 {
   }
 }
 
+/* ---------- Tarif des Amis du Rûcher ---------- */
+
+.plan-prix {
+  font-size: 1.5em;
+}
+
+.plan-avantages {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
 /* ---------- Page Nos produits ---------- */
 
 .stock-oui {
@@ -568,6 +579,12 @@ h2 {
   transform: scale(1.2);
 }
 
+.btn-icone:disabled {
+  opacity: 0.5;
+  cursor: wait;
+  transform: none;
+}
+
 .btn-icone-supprimer {
   color: #c62828;
 }
@@ -629,6 +646,12 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+/* Contenu de Formulaire, désactivé pendant l'envoi : le fieldset n'a pas de boîte, les champs suivent
+   la mise en page du formulaire lui-même */
+.formulaire-contenu {
+  display: contents;
 }
 
 .formulaire-simple .btn-action {
