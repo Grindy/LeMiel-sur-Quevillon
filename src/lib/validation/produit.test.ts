@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dollarsEnCents, TAILLE_MAX_IMAGE, validerImage, validerProduit, type ModeProduit } from "@/lib/produit";
+import { dollarsEnCents, TAILLE_MAX_IMAGE, validerImage, validerProduit, type ModeProduit } from "@/lib/validation/produit";
 
 const maintenant = new Date("2026-12-05T12:00:00-05:00");
 
@@ -70,6 +70,14 @@ describe("validerProduit — création (US-08)", () => {
 
   it.each(["0", "-1"])("quantité « %s » → refusée en création", (quantiteDisponible) => {
     expect(erreurs({ ...produit, quantiteDisponible }).quantiteDisponible).toBeDefined();
+  });
+
+  it.each([
+    ["quantiteDisponible", "1000000", "3000000000", "La quantité disponible ne doit pas dépasser 1 000 000."],
+    ["prixUnitaire", "100000", "100000.01", "Le prix unitaire ne doit pas dépasser 100 000 $."],
+  ])("%s : maximum %s accepté, %s refusé sous le champ", (champ, permis, trop, message) => {
+    expect(valider({ ...produit, [champ]: permis }).succes).toBe(true);
+    expect(erreurs({ ...produit, [champ]: trop })[champ]).toEqual([message]);
   });
 
   it("quantité non entière → refusée", () => {

@@ -5,6 +5,7 @@ import Formulaire from "../components/Formulaire";
 import { envoyerCommunication } from "@/lib/actions/communications";
 import { MESSAGE_MAX, SUJET_MAX } from "@/lib/communication";
 import { formaterDate } from "@/lib/format";
+import ErreurChamp from "../components/ErreurChamp";
 
 export type CodeOffert = { id: string; code: string; pourcentage: number; expireLe: Date };
 
@@ -41,10 +42,12 @@ export default function CommunicationAmis({ destinataires, codes }: { destinatai
           <label className="champ">
             Sujet
             <input name="sujet" maxLength={SUJET_MAX} required />
+            <ErreurChamp nom="sujet" />
           </label>
           <label className="champ">
             Message (texte simple; une ligne vide sépare les paragraphes)
             <textarea name="message" rows={8} maxLength={MESSAGE_MAX} required />
+            <ErreurChamp nom="message" />
           </label>
           <label className="champ">
             Offre exclusive (facultatif)
@@ -56,6 +59,7 @@ export default function CommunicationAmis({ destinataires, codes }: { destinatai
                 </option>
               ))}
             </select>
+            <ErreurChamp nom="codePromoId" />
           </label>
           {codes.length === 0 && (
             <p>Aucun code promo réservé aux Amis n&apos;est actif. Créez-en un plus haut pour l&apos;annoncer.</p>

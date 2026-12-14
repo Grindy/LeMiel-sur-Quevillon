@@ -660,6 +660,13 @@ h2 {
   font-weight: bold;
 }
 
+/* Message de validation sous un champ (#174), dans son <label> */
+.erreur-champ {
+  color: #a11d1d;
+  font-size: 0.9em;
+  font-weight: normal;
+}
+
 /* Résultat d'une action (« Messages d'erreurs ici » des maquettes) */
 .boite-messages {
   margin-top: 0.75rem;

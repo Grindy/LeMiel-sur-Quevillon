@@ -4,17 +4,26 @@
 // Le rapport additionne directement les lignes des commandes payées, au cent près (RM-13) : les
 // taxes sont celles réellement perçues à l'achat (0 $ sous le seuil de RM-17), pas recalculées.
 
+import { z } from "zod";
+
 export const PREMIERE_ANNEE_RAPPORT = 2026; // mise en ligne du site
 
 // Validation de l'année choisie par l'administrateur (critères 3 et 4 de US-16)
 export type ValidationAnnee = { ok: true; annee: number } | { ok: false; message: string };
 
+// Année à 4 chiffres, validée avec Zod (#174) : pas de Number() direct sur la saisie
+const schemaAnnee = z
+  .string()
+  .trim()
+  .regex(/^\d{4}$/)
+  .transform((texte) => Number.parseInt(texte, 10));
+
 export function validerAnneeRapport(valeur: string | undefined, anneeCourante: number): ValidationAnnee {
-  const texte = (valeur ?? "").trim();
-  if (!/^\d{4}$/.test(texte)) {
+  const lecture = schemaAnnee.safeParse(valeur ?? "");
+  if (!lecture.success) {
     return { ok: false, message: "Saisissez une année valide (ex. 2026)." };
   }
-  const annee = Number(texte);
+  const annee = lecture.data;
   if (annee > anneeCourante) {
     return { ok: false, message: "Saisissez une année présente ou passée valide." };
   }

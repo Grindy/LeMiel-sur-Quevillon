@@ -3,8 +3,9 @@
 import type { Produit } from "@prisma/client";
 import type { ChangeEvent } from "react";
 import { creerProduit, modifierProduit } from "@/lib/actions/admin";
-import { ANNEE_MINIMALE, TYPES_IMAGE, validerImage } from "@/lib/produit";
+import { ANNEE_MINIMALE, PRIX_MAX_EN_CENTS, QUANTITE_MAX_PRODUIT, TYPES_IMAGE, validerImage } from "@/lib/validation/produit";
 import Formulaire from "../components/Formulaire";
+import ErreurChamp from "../components/ErreurChamp";
 
 // Vérifie la photo dès qu'elle est choisie, avec la même règle que le serveur (validerImage). Une
 // photo trop lourde n'atteint jamais la server action : Next refuse les envois de plus de 5 Mo
@@ -39,6 +40,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
       <label className="champ">
         Nom
         <input name="nom" defaultValue={produit?.nom} required />
+        <ErreurChamp nom="nom" />
       </label>
       <label className="champ">
         Saison
@@ -49,6 +51,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
             </option>
           ))}
         </select>
+        <ErreurChamp nom="saison" />
       </label>
       <label className="champ">
         Prix unitaire ($)
@@ -56,10 +59,12 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
           name="prixUnitaire"
           type="number"
           min="0.01"
+          max={PRIX_MAX_EN_CENTS / 100}
           step="0.01"
           defaultValue={produit ? (produit.prixEnCents / 100).toFixed(2) : undefined}
           required
         />
+        <ErreurChamp nom="prixUnitaire" />
       </label>
       <label className="champ">
         Année
@@ -71,10 +76,12 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
           defaultValue={produit?.annee ?? new Date().getFullYear()}
           required
         />
+        <ErreurChamp nom="annee" />
       </label>
       <label className="champ">
         Format
         <input name="format" defaultValue={produit?.format} placeholder="500 g" required />
+        <ErreurChamp nom="format" />
       </label>
       <label className="champ">
         Quantité disponible
@@ -83,17 +90,21 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
           name="quantiteDisponible"
           type="number"
           min={enModification ? 0 : 1}
+          max={QUANTITE_MAX_PRODUIT}
           defaultValue={produit?.quantiteDisponible}
           required
         />
+        <ErreurChamp nom="quantiteDisponible" />
       </label>
       <label className="champ champ-large">
         Description
         <textarea name="description" rows={4} defaultValue={produit?.description} required />
+        <ErreurChamp nom="description" />
       </label>
       <label className="champ champ-image">
         Image
         <input name="image" type="file" accept={TYPES_IMAGE.join(",")} onChange={verifierPhoto} />
+        <ErreurChamp nom="image" />
       </label>
 
       <label className="case">
