@@ -16,6 +16,9 @@ import { z } from "zod";
 
 export type ResultatAbonnement = { ok: true; message: string; urlPaiement: string } | { ok: false; message: string };
 
+// Page de retour du portail : une des pages qui affichent le bouton (#174), sinon /amis-du-rucher
+const schemaPageRetour = z.enum(PAGES_RETOUR_PORTAIL).catch("/amis-du-rucher");
+
 export async function sAbonner(): Promise<ResultatAbonnement> {
   const session = await obtenirSession();
   if (!session) return { ok: false, message: "Connectez-vous pour devenir un Ami du Rûcher." };
@@ -40,9 +43,6 @@ export async function sAbonner(): Promise<ResultatAbonnement> {
 
 // « Gérer mon abonnement » (US-12, #81) : renvoie l'adresse du portail client de Stripe. pageRetour
 // vient du navigateur : seules /amis-du-rucher et /compte sont acceptées (src/lib/portail.ts).
-// Page de retour du portail : une des pages qui affichent le bouton (#174), sinon /amis-du-rucher
-const schemaPageRetour = z.enum(PAGES_RETOUR_PORTAIL).catch("/amis-du-rucher");
-
 export async function gererAbonnement(pageRetour: string): Promise<ResultatAbonnement> {
   const session = await obtenirSession();
   if (!session) return { ok: false, message: "Connectez-vous pour gérer votre abonnement." };

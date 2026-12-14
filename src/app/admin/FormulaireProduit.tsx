@@ -3,7 +3,7 @@
 import type { Produit } from "@prisma/client";
 import type { ChangeEvent } from "react";
 import { creerProduit, modifierProduit } from "@/lib/actions/admin";
-import { ANNEE_MINIMALE, TYPES_IMAGE, validerImage } from "@/lib/validation/produit";
+import { ANNEE_MINIMALE, PRIX_MAX_EN_CENTS, QUANTITE_MAX_PRODUIT, TYPES_IMAGE, validerImage } from "@/lib/validation/produit";
 import Formulaire from "../components/Formulaire";
 import ErreurChamp from "../components/ErreurChamp";
 
@@ -59,6 +59,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
           name="prixUnitaire"
           type="number"
           min="0.01"
+          max={PRIX_MAX_EN_CENTS / 100}
           step="0.01"
           defaultValue={produit ? (produit.prixEnCents / 100).toFixed(2) : undefined}
           required
@@ -89,6 +90,7 @@ export default function FormulaireProduit({ produit }: { produit?: Produit }) {
           name="quantiteDisponible"
           type="number"
           min={enModification ? 0 : 1}
+          max={QUANTITE_MAX_PRODUIT}
           defaultValue={produit?.quantiteDisponible}
           required
         />

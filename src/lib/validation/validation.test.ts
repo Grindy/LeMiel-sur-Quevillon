@@ -21,6 +21,12 @@ describe("entierEnTexte", () => {
     expect(schema.parse("007")).toBe(7);
   });
 
+  it("accepte une partie décimale nulle, que <input type=number> envoie telle quelle", () => {
+    expect(schema.parse("10.0")).toBe(10);
+    expect(schema.safeParse("100.5").success).toBe(false);
+    expect(schema.safeParse("10.").success).toBe(false);
+  });
+
   it.each(["0", "101", "-1", "1.5", "1e2", "0x10", "", " 5", "5 ", "abc", "1234567890"])("refuse « %s »", (valeur) => {
     const resultat = schema.safeParse(valeur);
     expect(resultat.success).toBe(false);
@@ -53,6 +59,12 @@ describe("schemaAjoutPanier (z.strictObject)", () => {
     );
     expect(resultat.success).toBe(false);
     expect(erreursParChamp(resultat.error!)).toEqual({ formulaire: [MESSAGE_CHAMP_EN_TROP] });
+  });
+
+  it.each(["constructor", "toString", "__proto__"])("refuse un champ en trop nommé « %s »", (nom) => {
+    const donnees = formulaire({ produitId: PRODUIT, quantite: "1" });
+    donnees.append(nom, "x");
+    expect(schemaAjoutPanier.safeParse(champsFormulaire(donnees)).success).toBe(false);
   });
 
   it("valeurs limites de la quantité", () => {

@@ -10,12 +10,13 @@ import { z } from "zod";
 // Identifiant d'une ligne de la BD (@default(cuid()) dans prisma/schema.prisma)
 export const identifiant = z.cuid({ error: "Identifiant invalide." });
 
-// Entier positif écrit en chiffres seulement (« 12 »), borné. « 1.5 », « -1 », « 1e3 », « 0x10 »,
+// Entier positif écrit en chiffres (« 12 »), borné. Une partie décimale nulle est acceptée (« 10.0 ») :
+// <input type="number"> la juge valide et l'envoie telle quelle. « 1.5 », « -1 », « 1e3 », « 0x10 »,
 // « 12 » avec une espace et « » sont refusés avec le message donné.
 export function entierEnTexte(min: number, max: number, message: string) {
   return z
     .string({ error: message })
-    .regex(/^\d{1,9}$/, message)
+    .regex(/^\d{1,9}(\.0+)?$/, message)
     .transform((texte) => Number.parseInt(texte, 10))
     .pipe(z.number().int().min(min, message).max(max, message));
 }
@@ -28,12 +29,13 @@ export const caseACocher = z
 
 // Champs d'un formulaire en objet, pour z.strictObject. React ajoute des champs cachés « $ACTION_… »
 // aux formulaires d'une server action (envoi sans JavaScript) : ils ne sont pas des saisies et sont
-// retirés. Un champ répété garde sa première valeur.
+// retirés. Un champ répété garde sa première valeur. Objet sans prototype : un champ en trop nommé
+// « constructor » ou « __proto__ » y est gardé comme les autres, donc refusé par z.strictObject.
 export function champsFormulaire(formData: FormData): Record<string, FormDataEntryValue> {
-  const champs: Record<string, FormDataEntryValue> = {};
+  const champs: Record<string, FormDataEntryValue> = Object.create(null);
   for (const [nom, valeur] of formData) {
     if (nom.startsWith("$ACTION")) continue;
-    if (!(nom in champs)) champs[nom] = valeur;
+    if (!Object.hasOwn(champs, nom)) champs[nom] = valeur;
   }
   return champs;
 }
