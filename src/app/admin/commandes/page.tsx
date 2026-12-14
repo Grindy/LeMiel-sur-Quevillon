@@ -53,7 +53,7 @@ export default async function CommandesAdmin({ searchParams }: CommandesAdminPro
         <section className="accueil-section" id="commandes">
           <h1 className="accueil-titre">Commandes</h1>
 
-          <nav className="rangee-boutons" aria-label="Filtrer par statut">
+          <nav className="rangee-boutons mb-6" aria-label="Filtrer par statut">
             {filtresProposes.map(({ statut, libelle, nombre }) => {
               const actif = statut === filtres.statut;
               return (
@@ -116,7 +116,7 @@ export default async function CommandesAdmin({ searchParams }: CommandesAdminPro
           </div>
 
           {nombrePages > 1 && (
-            <nav className="rangee-boutons" aria-label="Pages de la liste des commandes">
+            <nav className="rangee-boutons mt-6" aria-label="Pages de la liste des commandes">
               {pageCourante > 1 && (
                 <Link href={adresseListe({ statut: filtres.statut, page: pageCourante - 1 })} className="btn-action">
                   Précédente
