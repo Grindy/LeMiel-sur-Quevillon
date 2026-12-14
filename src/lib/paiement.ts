@@ -50,7 +50,8 @@ export function analyserSessionTerminee(session: SessionTerminee): AnalysePaieme
 }
 
 // Le montant payé doit être exactement le total enregistré, en dollars canadiens (#172) : sinon la
-// commande n'est pas marquée PAYEE, même si la session porte son identifiant.
+// commande n'est pas marquée PAYEE, même si la session porte son identifiant, et le client est remboursé
+// (rembourserCommande, src/lib/webhooks-stripe.ts).
 export function paiementConforme(
   paiement: { devise: string | null; montantEnCents: number | null },
   totalEnCents: number,
