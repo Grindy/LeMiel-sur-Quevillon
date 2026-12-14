@@ -7,7 +7,7 @@ Site de **LeMiel-sur-Quévillon**, organisme apicole de Lebel-sur-Quévillon : c
 
 ## Installation
 
-De `git clone` à `npm run dev`, sur une base de données **vide**. Prérequis : Node.js 20.9 ou plus récent, la [Stripe CLI](https://docs.stripe.com/stripe-cli) et une base PostgreSQL (ex. un projet gratuit [Neon](https://neon.tech), ou PostgreSQL local).
+De `git clone` à `npm run dev`, sur une base de données **vide**. Prérequis : Node.js 20.19+, 22.12+ ou 24+ (exigé par Prisma 7), la [Stripe CLI](https://docs.stripe.com/stripe-cli) et une base PostgreSQL (ex. un projet gratuit [Neon](https://neon.tech), ou PostgreSQL local).
 
 ```bash
 git clone https://github.com/Grindy/LeMiel-sur-Quevillon.git
@@ -45,28 +45,42 @@ npm run stripe:ecouter
 npm run dev
 ```
 
-Sans `RESEND_API_KEY`, les courriels (reçus, copie au livreur, communications) sont affichés dans la console de `npm run dev` au lieu d'être envoyés : rien d'autre à configurer pour tester. Commandes utiles : `npm test` (tests unitaires), `npm run lint`, `npm run build`.
+Sans `RESEND_API_KEY`, les courriels (reçus, copie au livreur, communications) sont affichés dans la console de `npm run dev` au lieu d'être envoyés. Mettre quand même une adresse dans `COURRIEL_LIVRAISON` (le bénévole livreur; ex. `livreur@exemple.com`) : sans elle, la copie au livreur n'est pas produite et la commande apparaît dans « Courriels non envoyés » de `/admin`. Commandes utiles : `npm test` (tests unitaires), `npm run lint`, `npm run build`.
 
 ### Comptes Clerk
 
 L'authentification passe par [Clerk](https://clerk.com) : aucun mot de passe n'est stocké par le site. Deux possibilités :
 
-- **Clés de l'équipe**, transmises en privé (jamais dans Git) : les copier dans `.env`.
-- **Votre propre application Clerk**, gratuite : sur [dashboard.clerk.com](https://dashboard.clerk.com), *Create application*, choisir **Email** (Google est facultatif), puis *Configure → API keys* : copier la *Publishable key* et la *Secret key* dans `.env`. L'application est créée en mode **développement**, ce qui permet les adresses de test ci-dessous.
+- **Votre propre application Clerk** (recommandé), gratuite. Elle est créée en mode **développement**, ce qui permet les adresses de test ci-dessous :
+  1. Sur [dashboard.clerk.com](https://dashboard.clerk.com), *Create application*, choisir **Email** (Google est facultatif).
+  2. *Configure → User & authentication*, onglet *User model* : activer **First and last name**. Sans ce réglage, l'inscription ne demande ni prénom ni nom, et les fiches du seed perdent les leurs.
+  3. Dans la même section, vérifier que le courriel est confirmé par un **code** (*Email verification code*) et que le **mot de passe** est activé.
+  4. *Configure → API keys* : copier la *Publishable key* et la *Secret key* dans `.env`.
+- **Clés de l'équipe**, transmises en privé (jamais dans Git) : les copier dans `.env`. Cette application est partagée : certains comptes de test y existent déjà (voir ci-dessous).
 
 Aucun webhook Clerk n'est nécessaire en local : la fiche de l'utilisateur est créée (ou reliée à celle du seed par le courriel) à la première page visitée après la connexion.
 
 ## Comptes de test
 
-En mode développement, Clerk accepte les adresses qui contiennent **`+clerk_test`** sans envoyer de courriel : le code de vérification est toujours **`424242`**. Pour utiliser un compte du seed, **s'inscrire** (*S'inscrire*, pas *Se connecter*) avec son adresse : le compte Clerk est relié à la fiche du seed par le courriel, qui garde son rôle, ses adresses et ses commandes.
+En mode développement, Clerk accepte les adresses qui contiennent **`+clerk_test`** sans envoyer de courriel : le code de vérification est toujours **`424242`**. Pour utiliser un compte du seed, **s'inscrire** (*S'inscrire*, pas *Se connecter*) avec son adresse : le compte Clerk est relié à la fiche du seed par le courriel, qui garde ses adresses et ses commandes.
+
+Si Clerk répond qu'un compte existe déjà (clés de l'équipe), choisir *Se connecter*, avec le code par courriel ou « Mot de passe oublié » : le code est aussi `424242`. Pour un nouveau client, il suffit de changer la fin de l'adresse, ex. `client+clerk_test_2@exemple.com`.
 
 | Rôle | Courriel | Prénom et nom à l'inscription | Contenu du seed |
 |---|---|---|---|
-| Administrateur | `mathieu+clerk_test@exemple.com` | Mathieu Gosselin | Accès à `/admin` (bouton « Administrer » en bas de page) |
+| Administrateur | `admin+clerk_test@exemple.com` | au choix | Aucun : rôle donné par `npm run admin:promouvoir` (voir plus bas), accès à `/admin` |
 | Client, Ami du Rûcher | `jimmy+clerk_test@exemple.com` | Jimmy Gagnon | Adresse, commande payée n° 3, abonnement actif (identifiants Stripe fictifs : « Gérer mon abonnement » ne peut pas ouvrir le portail pour lui) |
 | Nouveau client | n'importe quelle adresse `…+clerk_test@exemple.com` | au choix | Aucun : pour tester le panier, le paiement et l'abonnement de bout en bout |
 
-Le mot de passe est choisi à l'inscription. Pour donner le rôle d'administrateur à un autre compte : `npm run admin:promouvoir -- courriel@exemple.com`.
+Le mot de passe est choisi à l'inscription.
+
+**Administrateur** : s'inscrire avec `admin+clerk_test@exemple.com`, ouvrir une page du site une fois connecté (la fiche est alors créée), puis lancer cette commande et recharger la page :
+
+```bash
+npm run admin:promouvoir -- admin+clerk_test@exemple.com
+```
+
+Le seed contient aussi un administrateur (Mathieu Gosselin), mais personne ne peut se connecter avec son adresse `mathieu@exemple.invalid`, et c'est voulu : avec une adresse `+clerk_test`, dont le code est public, n'importe qui deviendrait administrateur d'un site rempli par ce seed.
 
 Codes promo du seed : `BIENVENUE5` (5 %, tous), `AMIS10` (10 %, Amis du Rûcher seulement), `ETE2026` (expiré), `RUCHE20` (épuisé).
 
@@ -82,7 +96,7 @@ Avec `npm run dev` et `npm run stripe:ecouter` ouverts :
 6. **Paiement** : *Payer ma commande*, carte `4242 4242 4242 4242` (date future, CVC quelconque). Stripe affiche le même total. Au retour, `/paiement/succes` passe de « en attente de confirmation » à « confirmée » dès que le webhook arrive; le reçu et la copie au bénévole livreur s'affichent dans la console.
 7. **Historique** : *Mon compte* → la commande payée, avec son détail.
 8. **Abonnement** : *Amis du Rûcher* → *Je m'abonne!*, carte `4242…` : 3,45 $ par mois (3,00 $ + taxes). *Gérer mon abonnement* ouvre ensuite le portail client de Stripe.
-9. **Administration** : se déconnecter, s'inscrire avec `mathieu+clerk_test@exemple.com`, puis *Administrer* : créer un produit, consulter *Commandes* (liste et statut de paiement de toutes les commandes) et le rapport des ventes de l'année.
+9. **Administration** : se déconnecter, créer le compte administrateur ([Comptes de test](#comptes-de-test)), puis *Administrer* (bas de page) : créer un produit, consulter *Commandes* (liste et statut de paiement de toutes les commandes) et le rapport des ventes de l'année.
 
 ## Architecture
 
