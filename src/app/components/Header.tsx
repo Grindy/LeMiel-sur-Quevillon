@@ -94,7 +94,7 @@ export default function Header({ connecte }: HeaderProps) {
         {/* Logo */}
         <Link href="/" className="entete-logo" aria-label="Retour à l'accueil">
           <Image
-            src="/LeMiel_Logo_Sticker_Crop.png"
+            src="/images/LeMiel_Logo_Sticker_Crop.png"
             alt="Logo LeMiel-sur-Quévillon"
             width={90}
             height={90}

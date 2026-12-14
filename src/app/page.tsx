@@ -5,7 +5,7 @@ export default function Accueil() {
   return (
     <div className="accueil">
       {/* image sur toute la largeur */}
-      <Banniere src="/ruches.jpg" alt="Ruches de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/ruches.jpg" alt="Ruches de LeMiel-sur-Quévillon" />
 
       {/* textes */}
       <div className="accueil-sections">

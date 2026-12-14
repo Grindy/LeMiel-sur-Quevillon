@@ -33,7 +33,7 @@ export default async function Compte() {
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/compte-banniere.jpg" alt="Image d'apiculteurs autour de ruches" />
 
       <div className="accueil-sections">
         <p className="texte-centre">

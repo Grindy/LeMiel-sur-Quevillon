@@ -37,7 +37,7 @@ export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) 
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/rucher-banniere.jpg" alt="Le rûcher au printemps" />
 
       <div className="accueil-sections">
         <section className="accueil-section">
@@ -46,7 +46,7 @@ export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) 
           <div className="accueil-boite boite-image">
             <div className="boite-image-photo">
               <Image
-                src="/abeilles-2.jpg"
+                src="/images/hiver.jpg"
                 alt="Abeilles sur un cadre de la ruche"
                 fill
                 sizes="(min-width: 780px) 192px, 40vw"
