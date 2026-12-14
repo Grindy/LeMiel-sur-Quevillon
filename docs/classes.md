@@ -170,6 +170,12 @@ classDiagram
     -DateTime modifieLe
   }
 
+  class EnvoiCommunication {
+    -String id
+    -String empreinte
+    -DateTime envoyeLe
+  }
+
   class PaiementAbonnement {
     -String id
     -String stripeInvoiceId
@@ -244,9 +250,12 @@ classDiagram
   Commande "1" *-- "1..*" LigneCommande : 1 — 1..*
   Produit "1" <-- "0..*" LigneCommande : 1 — 0..*
   Utilisateur "1" -- "0..1" Abonnement : 1 — 0..1
+  Utilisateur "1" *-- "0..*" EnvoiCommunication : 1 — 0..*
   CodePromo "0..1" <-- "0..*" Commande : 0..1 — 0..*
   CodePromo "0..1" <-- "0..*" Panier : 0..1 — 0..*
 ```
+
+`EnvoiCommunication` note chaque communication aux Amis du Rûcher reçue (US-18, #168) : une ligne par Ami et par contenu (`empreinte` du sujet, du message et du code promo, unique avec l'utilisateur). Un même contenu n'est envoyé qu'une fois à chaque Ami, même si l'envoi est recommencé après une erreur.
 
 Contraintes CHECK de la base (migration `20261214190000_contraintes_check`) : `quantiteDisponible`, prix et montants ≥ 0, `quantite` ≥ 1, `pourcentage` de 1 à 100. `PlanAbonnement.prixEnCents` > 0 (migration `20261214230000_plan_abonnement`).
 
