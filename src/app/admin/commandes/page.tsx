@@ -51,7 +51,7 @@ export default async function CommandesAdmin({ searchParams }: CommandesAdminPro
         <NavAdmin active="commandes" />
 
         <section className="accueil-section" id="commandes">
-          <h1 className="accueil-titre">Commandes</h1>
+          <h2 className="accueil-titre">Commandes</h2>
 
           <nav className="rangee-boutons mb-6" aria-label="Filtrer par statut">
             {filtresProposes.map(({ statut, libelle, nombre }) => {
