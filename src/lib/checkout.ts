@@ -94,7 +94,7 @@ export function adressesRetourCheckout(
 ): { success_url: string; cancel_url: string } {
   const base = origine.replace(/\/+$/, "");
   return {
-    success_url: `${base}/panier?paiement=succes&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${base}/panier?paiement=abandon&commande=${numeroCommande}`,
+    success_url: `${base}/paiement/succes?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${base}/paiement/annule?commande=${numeroCommande}`,
   };
 }

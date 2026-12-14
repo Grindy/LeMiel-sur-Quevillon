@@ -246,6 +246,20 @@ model CodePromo {
 
 // ─── Abonnement « Amis du Rûcher » ───────────────────────────────────────────
 
+// Plan offert sur /amis-du-rucher (#181) : le prix affiché et facturé vient d'ici. Pas de relation avec
+// Abonnement : un abonné garde le prix de son abonnement Stripe si celui du plan change.
+model PlanAbonnement {
+  id          String   @id @default(cuid())
+  cle         String   @unique // identifiant stable dans le code (CLE_PLAN_AMIS)
+  nom         String
+  description String
+  prixEnCents Int // par mois, avant taxes (CHECK > 0 dans la migration)
+  avantages   String[] // un élément par ligne de la liste affichée
+  actif       Boolean  @default(true)
+  creeLe      DateTime @default(now())
+  modifieLe   DateTime @updatedAt
+}
+
 // Une seule ligne par utilisateur, mise à jour lors d'un réabonnement.
 model Abonnement {
   id                   String           @id @default(cuid())

@@ -17,15 +17,6 @@ type ProduitStock = { statut: StatutProduit; quantiteDisponible: number };
 
 export type ResultatQuantite = { succes: true; quantite: number } | { succes: false; message: string };
 
-// Quantité reçue d'un formulaire ou d'un appel d'action : entier de min à QUANTITE_MAX_LIGNE.
-// min = 1 pour un ajout, 0 pour un changement de quantité (0 = retirer la ligne).
-export function lireQuantite(valeur: unknown, min: 0 | 1): number | null {
-  const nombre = typeof valeur === "string" && valeur.trim() !== "" ? Number(valeur) : valeur;
-  if (typeof nombre !== "number" || !Number.isInteger(nombre)) return null;
-  if (nombre < min || nombre > QUANTITE_MAX_LIGNE) return null;
-  return nombre;
-}
-
 // Vérifie la quantité totale voulue dans le panier pour un produit (RM-11, #54) :
 // produit introuvable ou en brouillon → refusé; rien de disponible → refusé; plus que le disponible → refusé.
 // Disponible = stock publié + exemplaires déjà réservés par les commandes EN_ATTENTE du client (#59) :

@@ -42,6 +42,7 @@ async function viderLaBase() {
   await prisma.produitPanier.deleteMany();
   await prisma.panier.deleteMany();
   await prisma.abonnement.deleteMany();
+  await prisma.planAbonnement.deleteMany();
   await prisma.adresse.deleteMany();
   await prisma.codePromo.deleteMany();
   await prisma.produit.deleteMany();
@@ -250,6 +251,27 @@ async function creerUtilisateurs() {
   return { lynda, jimmy, mathieu, stacy };
 }
 
+// ─── Plan d'abonnement ───────────────────────────────────────────────────────
+// Mêmes valeurs que la migration 20261214230000_plan_abonnement (#181)
+
+async function creerPlan() {
+  await prisma.planAbonnement.create({
+    data: {
+      cle: "amis-du-rucher",
+      nom: "Amis du Rûcher",
+      description: "Soutenez l'implantation de l'apiculture dans le Nord-du-Québec.",
+      prixEnCents: 300, // 3,00 $ par mois avant taxes (section 3.1 du cahier)
+      avantages: [
+        "Nouvelles exclusives du rûcher par courriel",
+        "Offres promotionnelles et codes de rabais réservés aux Amis",
+        "Possibilité de visiter le rûcher",
+        "Avis des prochaines arrivées de produits",
+        "Participation aux tirages",
+      ],
+    },
+  });
+}
+
 // ─── Codes promo ─────────────────────────────────────────────────────────────
 
 async function creerCodesPromo() {
@@ -385,6 +407,7 @@ async function main() {
   const p = await creerProduits();
   const { lynda, jimmy } = await creerUtilisateurs();
   const codes = await creerCodesPromo();
+  await creerPlan();
 
   // Lynda : deux commandes passées (données de démo). La plus récente reprend le panier de la
   // maquette (60,00 $ + TPS 0,40 $ + TVQ 0,80 $ = 61,20 $); le miel brut 500 g coûtait alors 12 $.

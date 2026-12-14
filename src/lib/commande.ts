@@ -3,7 +3,7 @@
 // la server action creerCommande (src/lib/actions/commande.ts), qui lit et verrouille les données.
 
 import type { Prisma, Produit } from "@prisma/client";
-import { CODE_POSTAL_LIVRAISON, estVilleDeLivraison, normaliserCodePostal } from "./adresse";
+import { CODE_POSTAL_LIVRAISON, estVilleDeLivraison, normaliserCodePostal } from "@/lib/validation/adresse";
 import { calculerTotaux, doitPercevoirTaxes } from "./taxes";
 
 // Les produits d'une commande en attente sont réservés 30 minutes (RM-02)

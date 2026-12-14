@@ -10,9 +10,14 @@ import { etatDemo } from "@/lib/mode-demo";
 import { origineDuSite } from "@/lib/origine";
 import { creerSessionAbonnement, creerSessionPortail, MESSAGE_MODE_DEMO } from "@/lib/services/abonnement";
 import { requetePermise } from "@/lib/services/limite-requetes";
+import { PAGES_RETOUR_PORTAIL } from "@/lib/portail";
 import { obtenirSession } from "@/lib/session";
+import { z } from "zod";
 
 export type ResultatAbonnement = { ok: true; message: string; urlPaiement: string } | { ok: false; message: string };
+
+// Page de retour du portail : une des pages qui affichent le bouton (#174), sinon /amis-du-rucher
+const schemaPageRetour = z.enum(PAGES_RETOUR_PORTAIL).catch("/amis-du-rucher");
 
 export async function sAbonner(): Promise<ResultatAbonnement> {
   const session = await obtenirSession();
@@ -51,7 +56,7 @@ export async function gererAbonnement(pageRetour: string): Promise<ResultatAbonn
     const resultat = await creerSessionPortail({
       utilisateur: session.utilisateur,
       origine: await origineDuSite(),
-      pageRetour,
+      pageRetour: schemaPageRetour.parse(pageRetour),
     });
     if (!resultat.ok) return resultat;
     return { ok: true, urlPaiement: resultat.url, message: "Redirection vers la gestion de votre abonnement…" };

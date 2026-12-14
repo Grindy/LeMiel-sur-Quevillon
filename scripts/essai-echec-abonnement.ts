@@ -25,6 +25,7 @@
 import "dotenv/config";
 import type Stripe from "stripe";
 import { prisma } from "../src/lib/prisma";
+import { obtenirPlanAmis } from "../src/lib/services/plans";
 import { stripe } from "../src/lib/stripe";
 
 const JOUR_S = 24 * 60 * 60;
@@ -109,8 +110,8 @@ async function changerCarte(clientId: string, abonnementId: string, jeton: "pm_c
 }
 
 async function creer(utilisateur: Contexte["utilisateur"]) {
-  const prix = process.env.STRIPE_PRICE_AMIS;
-  if (!prix) throw new Error("STRIPE_PRICE_AMIS est absente : lancez « npm run stripe:prix-amis ».");
+  const plan = await obtenirPlanAmis();
+  if (!plan) throw new Error("Aucun plan d'abonnement actif dans la base : lancez « npx prisma migrate deploy ».");
   const abonnement = await prisma.abonnement.findUnique({ where: { utilisateurId: utilisateur.id } });
   if (abonnement && (STATUTS_OUVERTS as readonly string[]).includes(abonnement.statut)) {
     throw new Error(`Ce compte a déjà un abonnement ${abonnement.statut} : utilisez un compte de test sans abonnement.`);
@@ -134,9 +135,22 @@ async function creer(utilisateur: Contexte["utilisateur"]) {
   const carte = await stripe().paymentMethods.attach("pm_card_visa", { customer: client.id });
   await stripe().customers.update(client.id, { invoice_settings: { default_payment_method: carte.id } });
 
+  // Prix du plan de la base, comme « Je m'abonne! » (#183). Hors de Checkout, price_data exige un
+  // produit existant (pas de product_data).
+  const produit = await stripe().products.create({ name: plan.nom, metadata: { essai85: "oui" } });
   const nouvel = await stripe().subscriptions.create({
     customer: client.id,
-    items: [{ price: prix }],
+    items: [
+      {
+        price_data: {
+          currency: "cad",
+          unit_amount: plan.prixEnCents,
+          recurring: { interval: "month" },
+          tax_behavior: "exclusive",
+          product: produit.id,
+        },
+      },
+    ],
     default_payment_method: carte.id,
     metadata: { utilisateurId: utilisateur.id }, // comme #78 : le webhook retrouve l'utilisateur
   });

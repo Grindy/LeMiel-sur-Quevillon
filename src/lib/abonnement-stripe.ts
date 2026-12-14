@@ -57,16 +57,17 @@ const STATUTS_FERMES: ReadonlySet<StatutAbonnement> = new Set(["ANNULE", "INCOMP
 // Valeurs à écrire dans la ligne Abonnement, ou null si le statut est inconnu.
 // - stripePriceId et finPeriodeCourante : depuis la version d'API 2025-03-31, la période est sur
 //   chaque élément de l'abonnement (items.data[].current_period_end). Les deux viennent du MÊME
-//   élément : celui du prix des Amis (prixAmis, STRIPE_PRICE_AMIS), sinon le premier (revue #157 :
+//   élément : celui du prix déjà enregistré pour cet abonnement (prixConnu), sinon le premier, celui
+//   créé par la session de paiement, dont le prix est propre à chaque abonnement (#183; revue #157 :
 //   un élément ajouté à la main dans Stripe ne donne pas sa date de renouvellement aux Amis).
 // - annuleFinPeriode (RM-09) : annulation demandée dans le portail (cancel_at_period_end) ou à une
 //   date précise (cancel_at); l'accès reste valide jusque-là.
 // - graceJusquA est remis à null quand l'abonnement redevient ACTIF (US-13, critère 2); sinon il
 //   n'est pas touché ici : la grâce d'un abonnement EN_RETARD est fixée par graceAFixer().
-export function donneesAbonnement(abonnement: AbonnementLu, prixAmis?: string): DonneesAbonnement | null {
+export function donneesAbonnement(abonnement: AbonnementLu, prixConnu?: string): DonneesAbonnement | null {
   const statut = statutDepuisStripe(abonnement.status);
   const elements = abonnement.items.data;
-  const element = (prixAmis && elements.find((e) => e.price.id === prixAmis)) || elements[0];
+  const element = (prixConnu && elements.find((e) => e.price.id === prixConnu)) || elements[0];
   if (!statut || !element) return null;
 
   return {

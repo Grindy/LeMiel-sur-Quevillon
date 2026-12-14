@@ -42,31 +42,6 @@ export function destinatairesRestants<T extends { id: string }>(
   return destinataires.filter((destinataire) => !servis.has(destinataire.id));
 }
 
-export type ResultatValidationCommunication =
-  | { ok: true; donnees: DonneesCommunication }
-  | { ok: false; message: string };
-
-// Sujet et message obligatoires; retours de ligne normalisés (\r\n du navigateur → \n)
-export function validerCommunication(champs: {
-  sujet: unknown;
-  message: unknown;
-  codePromoId: unknown;
-}): ResultatValidationCommunication {
-  const sujet = typeof champs.sujet === "string" ? champs.sujet.replace(/\s+/g, " ").trim() : "";
-  const message = typeof champs.message === "string" ? champs.message.replace(/\r\n?/g, "\n").trim() : "";
-
-  if (!sujet) return { ok: false, message: "Le sujet est obligatoire." };
-  if (sujet.length > SUJET_MAX) return { ok: false, message: `Le sujet doit contenir au plus ${SUJET_MAX} caractères.` };
-  if (!message) return { ok: false, message: "Le message est obligatoire." };
-  if (message.length > MESSAGE_MAX) {
-    return { ok: false, message: `Le message doit contenir au plus ${MESSAGE_MAX} caractères.` };
-  }
-
-  const codePromoId =
-    typeof champs.codePromoId === "string" && champs.codePromoId.trim() !== "" ? champs.codePromoId.trim() : null;
-  return { ok: true, donnees: { sujet, message, codePromoId } };
-}
-
 // Paragraphes du message : séparés par une ligne vide; un retour de ligne simple est gardé dans le
 // paragraphe (adresse, liste courte)
 export function paragraphes(message: string): string[][] {

@@ -6,24 +6,34 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { statutApresEnregistrement } from "@/lib/catalogue";
-import { validerCodePromo } from "@/lib/code-promo";
 import { prisma } from "@/lib/prisma";
-import { validerImage, validerProduit, type ProduitValide } from "@/lib/produit";
+import { validerImage, validerProduit, type ProduitValide } from "@/lib/validation/produit";
 import { messageRenvoi } from "@/lib/reprise-courriels";
 import { envoyerCourrielsCommande } from "@/lib/services/courriels-commande";
 import { exigerAdministrateur } from "@/lib/session";
 import { stockageImagesConfigure, supprimerImageProduit, televerserImageProduit } from "@/lib/services/images";
-import type { EtatAction } from "./etat";
+import { schemaBasculeCode, schemaRenvoiCourriels } from "@/lib/validation/admin";
+import { validerCodePromo } from "@/lib/validation/code-promo";
+import { champsFormulaire, erreursParChamp } from "@/lib/validation/commun";
+import { etatInvalide, type EtatAction } from "./etat";
 
 const ERREUR_ENREGISTREMENT: EtatAction = {
   ok: false,
   message: "Le produit n'a pas pu être enregistré. Veuillez réessayer.",
 };
 
-// Messages de validation regroupés pour la boîte de messages du formulaire
-function messagesErreurs(erreurs: Partial<Record<string, string[]>>): EtatAction {
-  return { ok: false, message: Object.values(erreurs).flat().join(" ") };
-}
+// Champs de FormulaireProduit qui affichent leur erreur (ErreurChamp, #174)
+const CHAMPS_PRODUIT = [
+  "nom",
+  "saison",
+  "prixUnitaire",
+  "annee",
+  "format",
+  "quantiteDisponible",
+  "description",
+  "image",
+] as const;
+const CHAMPS_CODE_PROMO = ["code", "pourcentage", "expireLe", "utilisationsMax"] as const;
 
 // Valide le formulaire et la photo, puis téléverse la photo s'il y en a une.
 async function preparerProduit(
@@ -35,7 +45,7 @@ async function preparerProduit(
   if (!validation.succes || !image.succes) {
     const erreurs = validation.succes ? {} : { ...validation.erreurs };
     if (!image.succes) erreurs.image = [image.erreur];
-    return { erreur: messagesErreurs(erreurs) };
+    return { erreur: etatInvalide(erreurs, CHAMPS_PRODUIT) };
   }
 
   if (!image.image) return { produit: validation.produit, imageUrl: null };
@@ -142,10 +152,9 @@ export async function modifierProduit(_etat: EtatAction, formData: FormData): Pr
 // envoyés partent (recuEnvoyeLe, livraisonEnvoyeeLe) : un 2e clic n'envoie rien en double.
 export async function renvoyerCourrielsCommande(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   await exigerAdministrateur();
-  const commandeId = formData.get("commandeId");
-  if (typeof commandeId !== "string" || commandeId === "") {
-    return { ok: false, message: "Commande introuvable." };
-  }
+  const saisie = schemaRenvoiCourriels.safeParse(champsFormulaire(formData));
+  if (!saisie.success) return etatInvalide(erreursParChamp(saisie.error), []);
+  const { commandeId } = saisie.data;
   const commande = await prisma.commande.findUnique({ where: { id: commandeId }, select: { numero: true } });
   const resultat = await envoyerCourrielsCommande(commandeId);
   if (!commande || !resultat) return { ok: false, message: "Cette commande n'est pas payée." };
@@ -165,7 +174,7 @@ export async function creerCodePromo(_etat: EtatAction, formData: FormData): Pro
     utilisationsMax: formData.get("utilisationsMax"),
     reserveAmis: formData.get("reserveAmis"),
   });
-  if (!validation.ok) return { ok: false, message: Object.values(validation.erreurs).join(" ") };
+  if (!validation.ok) return etatInvalide(validation.erreurs, CHAMPS_CODE_PROMO);
 
   const { code } = validation.donnees;
   try {
@@ -187,9 +196,9 @@ export async function creerCodePromo(_etat: EtatAction, formData: FormData): Pro
 // y compris dans un panier où il était déjà appliqué (revalidé à « Payer ma commande »).
 export async function basculerCodePromo(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   await exigerAdministrateur();
-  const id = formData.get("codePromoId");
-  const actif = formData.get("actif") === "true";
-  if (typeof id !== "string" || id === "") return { ok: false, message: "Code promo introuvable." };
+  const saisie = schemaBasculeCode.safeParse(champsFormulaire(formData));
+  if (!saisie.success) return etatInvalide(erreursParChamp(saisie.error), []);
+  const { codePromoId: id, actif } = saisie.data;
 
   const { count } = await prisma.codePromo.updateMany({ where: { id }, data: { actif } });
   if (count === 0) return { ok: false, message: "Code promo introuvable." };
