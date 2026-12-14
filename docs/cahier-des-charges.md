@@ -581,6 +581,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | LigneCommande | `id`, `commandeId`, `produitId`, `quantite`, `prixUnitaireEnCents`, `nomProduit`, `formatProduit`, `saison`, `annee`, `statutTaxe`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents` |
 | CodePromo | `id`, `code` (unique), `pourcentage`, `expireLe`, `utilisationsMax?`, `utilisations`, `reserveAmis`, `actif`, `creeLe` |
 | Abonnement | `id`, `utilisateurId` (unique), `stripeSubscriptionId` (unique), `stripePriceId`, `statut: StatutAbonnement`, `finPeriodeCourante`, `annuleFinPeriode`, `graceJusquA?`, `creeLe`, `modifieLe` |
+| EnvoiCommunication | `id`, `empreinte` (SHA-256 du sujet, du message et du code promo), `utilisateurId`, `envoyeLe` ; (`empreinte`, `utilisateurId`) unique |
 | PaiementAbonnement | `id`, `stripeInvoiceId` (unique), `stripeSubscriptionId`, `montantEnCents` (avant taxes), `payeLe`, `creeLe` |
 | EvenementWebhook | `id` (identifiant de l'événement Stripe), `type`, `recuLe` |
 | LimiteRequete | `cle` (« action:utilisateurId ») + `fenetre` (début de la minute) (clé composée), `compte` |
@@ -598,6 +599,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | Commande — LigneCommande (composition) | Une commande contient 1..* lignes ; une ligne appartient à exactement 1 commande. |
 | Produit — LigneCommande | Un produit apparaît dans 0..* lignes de commande ; une ligne réfère à exactement 1 produit. |
 | Utilisateur — Abonnement | Un utilisateur a 0..1 abonnement ; un abonnement appartient à exactement 1 utilisateur. |
+| Utilisateur — EnvoiCommunication (composition) | Un utilisateur a reçu 0..* communications ; un envoi réfère à exactement 1 utilisateur. Un même contenu n'est envoyé qu'une fois à chaque Ami du Rûcher (US-18). |
 | CodePromo — Commande | Un code promo est appliqué à 0..* commandes ; une commande utilise 0..1 code promo. |
 | CodePromo — Panier | Un code promo est appliqué à 0..* paniers ; un panier a 0..1 code promo appliqué (recopié dans la commande au paiement). |
 
