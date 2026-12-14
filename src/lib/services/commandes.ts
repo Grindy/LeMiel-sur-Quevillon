@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { Commande } from "@prisma/client";
+import type { Commande, StatutCommande } from "@prisma/client";
+import { COMMANDES_PAR_PAGE, pagination, type FiltresCommandesAdmin } from "@/lib/commandes-admin";
 import { prisma } from "@/lib/prisma";
 
 // Commande de l'historique avec le nombre de produits achetés (somme des quantités des lignes)
@@ -49,3 +50,53 @@ export async function obtenirCommandeDeSession(utilisateurId: string, sessionId:
     },
   });
 }
+
+// Commandes de TOUS les clients pour /admin/commandes (#179, A7). Aucun contrôle d'accès ici : la page
+// appelle exigerAdministrateur() avant (RM-08). Une page de COMMANDES_PAR_PAGE commandes à la fois, de
+// la plus récente à la plus ancienne, et le nombre de commandes de chaque statut pour les filtres.
+// Seuls les champs affichés sont lus (pas de jointure complète sur l'utilisateur).
+export async function listerCommandesAdmin(filtres: FiltresCommandesAdmin) {
+  const where = filtres.statut ? { statut: filtres.statut } : {};
+
+  const [total, parStatut] = await Promise.all([
+    prisma.commande.count({ where }),
+    prisma.commande.groupBy({ by: ["statut"], _count: { _all: true } }),
+  ]);
+  const { pageCourante, nombrePages, sauter } = pagination(total, filtres.page);
+
+  const commandes = await prisma.commande.findMany({
+    where,
+    // numero en second : ordre stable entre deux pages si deux commandes ont la même date
+    orderBy: [{ creeLe: "desc" }, { numero: "desc" }],
+    skip: sauter,
+    take: COMMANDES_PAR_PAGE,
+    select: {
+      id: true,
+      numero: true,
+      statut: true,
+      creeLe: true,
+      payeeLe: true,
+      expireLe: true,
+      totalEnCents: true,
+      livraisonNom: true,
+      utilisateur: { select: { courriel: true, anonymiseLe: true } },
+      lignes: { select: { quantite: true } },
+    },
+  });
+
+  const compteParStatut: Partial<Record<StatutCommande, number>> = {};
+  for (const groupe of parStatut) compteParStatut[groupe.statut] = groupe._count._all;
+
+  return {
+    commandes: commandes.map(({ lignes, ...commande }) => ({
+      ...commande,
+      nombreProduits: lignes.reduce((somme, ligne) => somme + ligne.quantite, 0),
+    })),
+    total,
+    pageCourante,
+    nombrePages,
+    compteParStatut,
+  };
+}
+
+export type ListeCommandesAdmin = Awaited<ReturnType<typeof listerCommandesAdmin>>;
