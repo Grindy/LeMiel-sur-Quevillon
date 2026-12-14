@@ -581,6 +581,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | LigneCommande | `id`, `commandeId`, `produitId`, `quantite`, `prixUnitaireEnCents`, `nomProduit`, `formatProduit`, `saison`, `annee`, `statutTaxe`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents` |
 | CodePromo | `id`, `code` (unique), `pourcentage`, `expireLe`, `utilisationsMax?`, `utilisations`, `reserveAmis`, `actif`, `creeLe` |
 | Abonnement | `id`, `utilisateurId` (unique), `stripeSubscriptionId` (unique), `stripePriceId`, `statut: StatutAbonnement`, `finPeriodeCourante`, `annuleFinPeriode`, `graceJusquA?`, `creeLe`, `modifieLe` |
+| PlanAbonnement | `id`, `cle` (unique), `nom`, `description`, `prixEnCents` (par mois, avant taxes), `avantages` (liste), `actif`, `creeLe`, `modifieLe` |
 | EnvoiCommunication | `id`, `empreinte` (SHA-256 du sujet, du message et du code promo), `utilisateurId`, `envoyeLe` ; (`empreinte`, `utilisateurId`) unique |
 | PaiementAbonnement | `id`, `stripeInvoiceId` (unique), `stripeSubscriptionId`, `montantEnCents` (avant taxes), `payeLe`, `creeLe` |
 | EvenementWebhook | `id` (identifiant de l'événement Stripe), `type`, `recuLe` |
@@ -603,6 +604,7 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | CodePromo — Commande | Un code promo est appliqué à 0..* commandes ; une commande utilise 0..1 code promo. |
 | CodePromo — Panier | Un code promo est appliqué à 0..* paniers ; un panier a 0..1 code promo appliqué (recopié dans la commande au paiement). |
 
+`PlanAbonnement` n'a aucune relation : c'est le plan affiché et facturé sur la page des Amis du Rûcher (un abonné garde son prix si celui du plan change).
 `PaiementAbonnement` n'a aucune relation : c'est le registre des paiements d'abonnement reçus (`invoice.paid`), comptés dans les ventes de l'année du seuil de taxes (RM-17) même si le compte est supprimé.
 `EvenementWebhook` n'a aucune relation : c'est un registre des événements Stripe déjà traités.
 `LimiteRequete` n'a aucune relation : c'est un compteur des requêtes sensibles par action, utilisateur et minute (ENF-04).
@@ -659,7 +661,8 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
 ### 11.1 Abonnement Amis du Rûcher
 - Titre : « Explications du programme ».
 - Section détaillant l'offre: Supporter l'organisme, recevoir des nouvelles exclusives comme des offres promotionelles, des rabais, la possibilité de visiter le rûcher, être averti des prochaines arrivées de produits, tirages, etc...  3,00 $ par mois ; un bouton "Devenir un Ami du Rûcher" (connexion demandée si nécessaire).
-- Mention : « Prix avant taxes · Annulation en tout temps ».
+- Tarif lu dans la base : prix mensuel calculé selon le seuil de RM-17 (3,45 $ taxes incluses au-dessus du seuil, 3,00 $ en dessous) et avantages inclus.
+- Mention : « Prélevé automatiquement chaque mois · Annulation en tout temps ».
 - Si le compte connecté a déjà un abonnement actif, le bouton affiche plutôt "Gérer mon abonnement".
 
 ![Abonnement](maquettes/LMSQAbonnement.png)

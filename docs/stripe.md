@@ -20,7 +20,7 @@ Puis remplacer chaque valeur d'exemple (`...`) par la vraie valeur, au fil des �
 |---|---|---|
 | 1. Clé secrète de test | (tableau de bord de Stripe) | `STRIPE_SECRET_KEY` |
 | 2. Vérifier la clé | `npm run stripe:essai` | — |
-| 3. Prix de l'abonnement | `npm run stripe:prix-amis` | `STRIPE_PRICE_AMIS` |
+| 3. Prix de l'abonnement | (rien à faire : lu dans la base) | — |
 | 3b. Taxes de l'abonnement | `npm run stripe:taxes` | `STRIPE_TAXE_TPS`, `STRIPE_TAXE_TVQ` |
 | 4. Portail client | `npm run stripe:portail` | `STRIPE_PORTAIL_CONFIG` |
 | 5. Webhooks en local | `npm run stripe:ecouter` | `STRIPE_WEBHOOK_SECRET` |
@@ -49,17 +49,7 @@ Lit le solde du compte, sans rien créer. Résultat attendu : « Stripe répond 
 
 ## 3. Prix de l'abonnement « Amis du Rûcher » (#75)
 
-```bash
-npm run stripe:prix-amis
-```
-
-Crée le produit « Amis du Rûcher » et son prix : 3,00 $ CAD par mois, avant taxes, sans essai. Copier la ligne affichée dans `.env` :
-
-```
-STRIPE_PRICE_AMIS=price_...
-```
-
-Relancer le script affiche « Le prix existe déjà » avec le même identifiant (le prix est retrouvé par sa `lookup_key`).
+Rien à créer dans Stripe depuis #183 : le prix (3,00 $ CAD par mois, avant taxes, sans essai) vient de la table `PlanAbonnement`, remplie par les migrations et par le seed, et il est envoyé à Stripe avec `price_data` au moment de l'abonnement. Une ancienne ligne `STRIPE_PRICE_AMIS` dans `.env` ou dans Vercel n'est plus lue et peut être supprimée.
 
 ## 3b. Taxes de l'abonnement (#78)
 

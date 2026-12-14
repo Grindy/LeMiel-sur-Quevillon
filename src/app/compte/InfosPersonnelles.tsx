@@ -104,10 +104,10 @@ export default function InfosPersonnelles({ infos }: { infos: Infos }) {
                 </div>
               </FournisseurErreurs>
               <div className="rangee-boutons">
-                <button type="button" className="btn-action" onClick={() => ouvrir(false)}>
+                <button type="button" className="btn-action" onClick={() => ouvrir(false)} disabled={enCours}>
                   Annuler
                 </button>
-                <button type="submit" className="btn-action">
+                <button type="submit" className="btn-action" disabled={enCours}>
                   Enregistrer
                 </button>
               </div>

@@ -25,7 +25,6 @@ export const schemaEnv = z.object({
   // Mode test seulement : une clé réelle (sk_live_) est refusée partout, même en production
   STRIPE_SECRET_KEY: obligatoire(/^sk_test_\w+$/, "doit être une clé de TEST (sk_test_…)"),
   STRIPE_WEBHOOK_SECRET: obligatoire(/^whsec_\S+$/, "doit commencer par whsec_ (npm run stripe:ecouter)"),
-  STRIPE_PRICE_AMIS: facultative(/^price_\w+$/, "doit commencer par price_ (npm run stripe:prix-amis)"),
   STRIPE_TAXE_TPS: facultative(/^txr_\w+$/, "doit commencer par txr_ (npm run stripe:taxes)"),
   STRIPE_TAXE_TVQ: facultative(/^txr_\w+$/, "doit commencer par txr_ (npm run stripe:taxes)"),
   STRIPE_PORTAIL_CONFIG: facultative(/^bpc_\w+$/, "doit commencer par bpc_ (npm run stripe:portail)"),

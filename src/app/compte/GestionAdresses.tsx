@@ -92,6 +92,7 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
                     type="submit"
                     name="operation"
                     value="parDefaut"
+                    disabled={enCours}
                     className="btn-icone"
                     aria-label={`Choisir l'adresse ${adresse.ligne1} comme adresse par défaut`}
                     title="Choisir comme adresse par défaut"
@@ -115,6 +116,7 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
                   type="submit"
                   name="operation"
                   value="supprimer"
+                  disabled={enCours}
                   className="btn-icone btn-icone-supprimer"
                   aria-label={`Supprimer l'adresse ${adresse.ligne1}`}
                 >
@@ -147,10 +149,10 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
               <ChampsAdresse adresse={adresseModifiee} />
             </FournisseurErreurs>
             <div className="rangee-boutons">
-              <button type="button" className="btn-action" onClick={() => ouvrir(null)}>
+              <button type="button" className="btn-action" onClick={() => ouvrir(null)} disabled={enCours}>
                 Annuler
               </button>
-              <button type="submit" name="operation" value="modifier" className="btn-action">
+              <button type="submit" name="operation" value="modifier" className="btn-action" disabled={enCours}>
                 Modifier
               </button>
             </div>
