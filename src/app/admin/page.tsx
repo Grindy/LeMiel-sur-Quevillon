@@ -5,6 +5,7 @@ import BoiteMessages from "../components/BoiteMessages";
 import CodesPromo from "./CodesPromo";
 import CommunicationAmis from "./CommunicationAmis";
 import CourrielsNonEnvoyes from "./CourrielsNonEnvoyes";
+import NavAdmin from "./NavAdmin";
 import RapportVentes from "./RapportVentes";
 import TableauDeBord from "./TableauDeBord";
 import { etatSeuil, validerAnneeRapport } from "@/lib/rapport";
@@ -57,6 +58,9 @@ export default async function Admin({ searchParams }: AdminProps) {
       <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
+        {/* Menu vers la liste des commandes (#179) */}
+        <NavAdmin active="tableau" />
+
         {/* En premier : une commande sans copie au livreur ne sera pas livrée (#154) */}
         <CourrielsNonEnvoyes commandes={courrielsNonEnvoyes} />
         <TableauDeBord produits={produits} />
