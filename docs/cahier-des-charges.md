@@ -621,6 +621,7 @@ Les noms d'énumérations et leurs valeurs sont en français, comme le reste du 
 ### 9.4 Choix de modélisation
 
 - **Montants en cents** (`Int`) partout : aucun nombre à virgule pour l'argent.
+- **Contraintes CHECK** dans la base (migration `20261214190000_contraintes_check`) : stock, prix et montants jamais négatifs, quantités d'au moins 1, rabais de 1 à 100 %. Dernier filet si une erreur du code laissait passer une valeur impossible.
 - **Snapshot** : `LigneCommande` copie le nom, le format, la saison, l'année, le statut de taxe et le prix unitaire du produit à l'achat (RM-07). `Commande` copie l'adresse, le nom du destinataire et le téléphone de livraison : la commande reste lisible si l'adresse est modifiée ou supprimée.
 - **Destinataire et téléphone sur l'adresse** : une adresse porte le prénom et le nom de la personne qui reçoit la livraison, qui peut différer du titulaire du compte. Le téléphone est facultatif (ni pour créer un compte ni pour commander) ; sans téléphone, le client est joint par le courriel de son compte.
 - **Taxes par ligne** : TPS, TVQ et rabais sont stockés sur chaque `LigneCommande` ; les totaux de `Commande` en sont la somme (RM-13). Le rapport annuel par produit (US-16) additionne directement les lignes, au cent près.

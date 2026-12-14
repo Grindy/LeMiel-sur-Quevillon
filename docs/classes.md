@@ -236,6 +236,8 @@ classDiagram
   CodePromo "0..1" <-- "0..*" Panier : 0..1 — 0..*
 ```
 
+Contraintes CHECK de la base (migration `20261214190000_contraintes_check`) : `quantiteDisponible`, prix et montants ≥ 0, `quantite` ≥ 1, `pourcentage` de 1 à 100.
+
 `PaiementAbonnement` n'a pas de relation : c'est le registre des paiements d'abonnement reçus par le webhook `invoice.paid` (une ligne par facture Stripe), comptés dans les ventes de l'année du seuil de taxes (RM-17, #111), même après la suppression du compte.
 
 `EvenementWebhook` n'a pas de relation : c'est un registre des événements Stripe déjà traités (RM-14).
