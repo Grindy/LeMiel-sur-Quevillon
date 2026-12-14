@@ -12,6 +12,7 @@ import {
   refusAbonnement,
   tauxTaxesAbonnement,
 } from "@/lib/abonnement-checkout";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { adresseRetourPortail, MESSAGE_AUCUN_ABONNEMENT } from "@/lib/portail";
 import { clientStripeExistant, expirerSessionsAbonnementOuvertes, obtenirClientStripe } from "@/lib/services/client-stripe";
@@ -38,7 +39,7 @@ export async function creerSessionAbonnement(params: {
 }): Promise<ResultatSessionAbonnement> {
   const { utilisateur, origine, maintenant = new Date() } = params;
 
-  const prixId = process.env.STRIPE_PRICE_AMIS;
+  const prixId = env("STRIPE_PRICE_AMIS");
   if (!prixId) throw new Error("STRIPE_PRICE_AMIS est absente : lancez « npm run stripe:prix-amis ».");
 
   return prisma.$transaction(
@@ -84,7 +85,10 @@ export async function creerSessionAbonnement(params: {
           clientStripeId,
           prixId,
           utilisateurId: fiche.id,
-          tauxTaxes: tauxTaxesAbonnement(percevoirTaxes),
+          tauxTaxes: tauxTaxesAbonnement(percevoirTaxes, {
+            tps: env("STRIPE_TAXE_TPS"),
+            tvq: env("STRIPE_TAXE_TVQ"),
+          }),
           origine,
         }),
       );
@@ -109,7 +113,7 @@ export async function creerSessionPortail(params: {
 }): Promise<ResultatSessionAbonnement> {
   const { utilisateur, origine, pageRetour } = params;
 
-  const configuration = process.env.STRIPE_PORTAIL_CONFIG;
+  const configuration = env("STRIPE_PORTAIL_CONFIG");
   if (!configuration) throw new Error("STRIPE_PORTAIL_CONFIG est absente : lancez « npm run stripe:portail ».");
 
   const fiche = await prisma.utilisateur.findUnique({

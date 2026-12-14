@@ -8,12 +8,15 @@
 
 import { after, type NextRequest } from "next/server";
 import Stripe from "stripe";
+import { env } from "@/lib/env";
 import { traiterEvenementStripe } from "@/lib/webhooks-stripe";
 
 export async function POST(requete: NextRequest) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret) {
-    console.error("Webhook Stripe : STRIPE_WEBHOOK_SECRET est absente.");
+  let secret: string;
+  try {
+    secret = env("STRIPE_WEBHOOK_SECRET");
+  } catch (erreur) {
+    console.error("Webhook Stripe :", erreur);
     return new Response("Webhook non configuré", { status: 500 }); // Stripe réessaiera
   }
 
