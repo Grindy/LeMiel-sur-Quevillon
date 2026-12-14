@@ -688,6 +688,8 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
   - 1x Bonbons au miel, 1pqt, automne 2026
 - Mention « Reçu envoyé par courriel ».
   
+La confirmation est la page `/paiement/succes` (et non une popup) : « en attente de confirmation » tant que le webhook de Stripe n'est pas arrivé, puis « confirmée ».
+
 ![Popup de confirmation](maquettes/LMSQConfirmation.png)
 
 ### 11.6 États d'erreur et états vides
@@ -695,7 +697,7 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
 | État | Ce qui est affiché | Lien |
 |---|---|---|
 | Produit épuisé | Badge « Épuisé », sélecteur de quantité et bouton désactivés. | RM-01, RM-11, US-10 |
-| Carte refusée | Retour au récapitulatif, pop-up (fonds insuffisants, carte expirée…) et invitation à réessayer. | US-05 |
+| Carte refusée | Page de retour du paiement, avec le motif (fonds insuffisants, carte expirée…) et invitation à réessayer. | US-05 |
 | Paiement abandonné | Au retour sur le site : « Votre paiement n'a pas été finalisé. Le contenu de votre panier est réservé jusqu'à 15h20. » | RM-02, US-02 |
 | Code promo invalide | Un message est affiché sous le bouton "Appliquer" si le code promo est invalide, expiré, épuisé ou réservé aux Amis du Rûcher. | RM-06, RM-10, US-19 |
 | Adresse hors zone | « Seules les commandes locales sont acceptées, nous sommes désolés des inconvénients. » | RM-03, US-06, US-25 |

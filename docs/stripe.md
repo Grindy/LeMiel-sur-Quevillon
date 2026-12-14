@@ -170,7 +170,7 @@ Sur la page de paiement de Stripe, utiliser une date d'expiration future, n'impo
 | `4000 0000 0000 9995` | carte refusée, fonds insuffisants |
 | `4000 0025 0000 3155` | demande une authentification 3-D Secure |
 
-Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur « Payer ma commande ». La page de Stripe doit afficher le même total que le récapitulatif. Retour sur `/panier?paiement=succes` (payé) ou `/panier?paiement=abandon` (flèche de retour de Stripe).
+Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur « Payer ma commande ». La page de Stripe doit afficher le même total que le récapitulatif. Retour sur `/paiement/succes` (« en attente de confirmation », puis « confirmée » à l'arrivée du webhook) ou `/paiement/annule` (flèche de retour de Stripe, avec l'heure de fin de la réservation).
 
 Expiration (RM-02, #173) : une session expire après 31 minutes. Pour ne pas attendre, avec `npm run dev` et `npm run stripe:ecouter` ouverts : cliquer sur « Payer ma commande », laisser la page de Stripe sans payer, puis :
 
