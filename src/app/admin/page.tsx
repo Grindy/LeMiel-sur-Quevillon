@@ -55,7 +55,7 @@ export default async function Admin({ searchParams }: AdminProps) {
 
   return (
     <div className="accueil">
-      <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/reine-banniere.jpg" alt="Reine abeille" />
 
       <div className="accueil-sections">
         {/* Menu vers la liste des commandes (#179) */}

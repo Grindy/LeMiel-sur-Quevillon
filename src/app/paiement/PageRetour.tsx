@@ -12,7 +12,7 @@ type PageRetourProps = {
 export default function PageRetour({ titre, type, children }: PageRetourProps) {
   return (
     <div className="accueil">
-      <Banniere src="/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/produits-banniere.jpg" alt="Les produits de LeMiel-sur-Quévillon" />
       <div className="accueil-sections">
         <section className="accueil-section">
           <h2 className="accueil-titre">{titre}</h2>

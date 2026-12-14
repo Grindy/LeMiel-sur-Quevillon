@@ -21,7 +21,7 @@ export default async function Inscription({ searchParams }: InscriptionProps) {
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <section className="bloc-formulaire bloc-clerk">
