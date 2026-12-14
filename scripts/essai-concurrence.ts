@@ -18,6 +18,8 @@ import { reserverProduit } from "../src/lib/services/reservation";
 
 const NOM_ESSAI = "[Essai de concurrence] ne pas acheter";
 const PAUSE_MS = 300;
+const TENTATIVES = 25;
+const STOCK = 5;
 
 class Refus extends Error {}
 
@@ -80,15 +82,21 @@ async function main() {
       `${deux.filter(Boolean).length} réussi(s), stock ${apres1.quantiteDisponible}, ${apres1.statut}`,
     );
 
-    // 2. Dix clients, trois exemplaires : exactement trois réussissent
-    const trois = await creerProduitEssai(3);
-    crees.push(trois.id);
-    const dix = await Promise.all(Array.from({ length: 10 }, () => acheter([{ produitId: trois.id, quantite: 1 }])));
-    const apres2 = await stock(trois.id);
+    // 2. TENTATIVES clients, STOCK exemplaires : exactement STOCK achats réussissent (#180)
+    const limite = await creerProduitEssai(STOCK);
+    crees.push(limite.id);
+    const essais = await Promise.all(
+      Array.from({ length: TENTATIVES }, () => acheter([{ produitId: limite.id, quantite: 1 }])),
+    );
+    const reussis = essais.filter(Boolean).length;
+    const apres2 = await stock(limite.id);
+    console.log(
+      `Tentatives simultanées : ${TENTATIVES} | stock de départ : ${STOCK} | ventes réussies : ${reussis} | refusées : ${TENTATIVES - reussis} | stock final : ${apres2.quantiteDisponible}`,
+    );
     verifier(
-      "3 exemplaires, 10 clients simultanés : 3 achats",
-      dix.filter(Boolean).length === 3 && apres2.quantiteDisponible === 0,
-      `${dix.filter(Boolean).length} réussi(s), stock ${apres2.quantiteDisponible}`,
+      `${STOCK} exemplaires, ${TENTATIVES} clients simultanés : ${STOCK} achats, aucune survente`,
+      reussis === STOCK && apres2.quantiteDisponible === 0,
+      `${reussis} réussi(s), stock ${apres2.quantiteDisponible}`,
     );
 
     // 3. Tout ou rien : une commande dont un produit manque ne garde aucune réservation

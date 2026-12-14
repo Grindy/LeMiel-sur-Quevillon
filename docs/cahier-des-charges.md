@@ -581,6 +581,8 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | LigneCommande | `id`, `commandeId`, `produitId`, `quantite`, `prixUnitaireEnCents`, `nomProduit`, `formatProduit`, `saison`, `annee`, `statutTaxe`, `rabaisEnCents`, `tpsEnCents`, `tvqEnCents` |
 | CodePromo | `id`, `code` (unique), `pourcentage`, `expireLe`, `utilisationsMax?`, `utilisations`, `reserveAmis`, `actif`, `creeLe` |
 | Abonnement | `id`, `utilisateurId` (unique), `stripeSubscriptionId` (unique), `stripePriceId`, `statut: StatutAbonnement`, `finPeriodeCourante`, `annuleFinPeriode`, `graceJusquA?`, `creeLe`, `modifieLe` |
+| PlanAbonnement | `id`, `cle` (unique), `nom`, `description`, `prixEnCents` (par mois, avant taxes), `avantages` (liste), `actif`, `creeLe`, `modifieLe` |
+| EnvoiCommunication | `id`, `empreinte` (SHA-256 du sujet, du message et du code promo), `utilisateurId`, `envoyeLe` ; (`empreinte`, `utilisateurId`) unique |
 | PaiementAbonnement | `id`, `stripeInvoiceId` (unique), `stripeSubscriptionId`, `montantEnCents` (avant taxes), `payeLe`, `creeLe` |
 | EvenementWebhook | `id` (identifiant de l'événement Stripe), `type`, `recuLe` |
 | LimiteRequete | `cle` (« action:utilisateurId ») + `fenetre` (début de la minute) (clé composée), `compte` |
@@ -598,9 +600,11 @@ Le diagramme de classes complet est dans `docs/classes.md` et le schéma corresp
 | Commande — LigneCommande (composition) | Une commande contient 1..* lignes ; une ligne appartient à exactement 1 commande. |
 | Produit — LigneCommande | Un produit apparaît dans 0..* lignes de commande ; une ligne réfère à exactement 1 produit. |
 | Utilisateur — Abonnement | Un utilisateur a 0..1 abonnement ; un abonnement appartient à exactement 1 utilisateur. |
+| Utilisateur — EnvoiCommunication (composition) | Un utilisateur a reçu 0..* communications ; un envoi réfère à exactement 1 utilisateur. Un même contenu n'est envoyé qu'une fois à chaque Ami du Rûcher (US-18). |
 | CodePromo — Commande | Un code promo est appliqué à 0..* commandes ; une commande utilise 0..1 code promo. |
 | CodePromo — Panier | Un code promo est appliqué à 0..* paniers ; un panier a 0..1 code promo appliqué (recopié dans la commande au paiement). |
 
+`PlanAbonnement` n'a aucune relation : c'est le plan affiché et facturé sur la page des Amis du Rûcher (un abonné garde son prix si celui du plan change).
 `PaiementAbonnement` n'a aucune relation : c'est le registre des paiements d'abonnement reçus (`invoice.paid`), comptés dans les ventes de l'année du seuil de taxes (RM-17) même si le compte est supprimé.
 `EvenementWebhook` n'a aucune relation : c'est un registre des événements Stripe déjà traités.
 `LimiteRequete` n'a aucune relation : c'est un compteur des requêtes sensibles par action, utilisateur et minute (ENF-04).
@@ -621,6 +625,7 @@ Les noms d'énumérations et leurs valeurs sont en français, comme le reste du 
 ### 9.4 Choix de modélisation
 
 - **Montants en cents** (`Int`) partout : aucun nombre à virgule pour l'argent.
+- **Contraintes CHECK** dans la base (migration `20261214190000_contraintes_check`) : stock, prix et montants jamais négatifs, quantités d'au moins 1, rabais de 1 à 100 %. Dernier filet si une erreur du code laissait passer une valeur impossible.
 - **Snapshot** : `LigneCommande` copie le nom, le format, la saison, l'année, le statut de taxe et le prix unitaire du produit à l'achat (RM-07). `Commande` copie l'adresse, le nom du destinataire et le téléphone de livraison : la commande reste lisible si l'adresse est modifiée ou supprimée.
 - **Destinataire et téléphone sur l'adresse** : une adresse porte le prénom et le nom de la personne qui reçoit la livraison, qui peut différer du titulaire du compte. Le téléphone est facultatif (ni pour créer un compte ni pour commander) ; sans téléphone, le client est joint par le courriel de son compte.
 - **Taxes par ligne** : TPS, TVQ et rabais sont stockés sur chaque `LigneCommande` ; les totaux de `Commande` en sont la somme (RM-13). Le rapport annuel par produit (US-16) additionne directement les lignes, au cent près.
@@ -656,7 +661,8 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
 ### 11.1 Abonnement Amis du Rûcher
 - Titre : « Explications du programme ».
 - Section détaillant l'offre: Supporter l'organisme, recevoir des nouvelles exclusives comme des offres promotionelles, des rabais, la possibilité de visiter le rûcher, être averti des prochaines arrivées de produits, tirages, etc...  3,00 $ par mois ; un bouton "Devenir un Ami du Rûcher" (connexion demandée si nécessaire).
-- Mention : « Prix avant taxes · Annulation en tout temps ».
+- Tarif lu dans la base : prix mensuel calculé selon le seuil de RM-17 (3,45 $ taxes incluses au-dessus du seuil, 3,00 $ en dessous) et avantages inclus.
+- Mention : « Prélevé automatiquement chaque mois · Annulation en tout temps ».
 - Si le compte connecté a déjà un abonnement actif, le bouton affiche plutôt "Gérer mon abonnement".
 
 ![Abonnement](maquettes/LMSQAbonnement.png)
@@ -687,6 +693,8 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
   - 1x Bonbons au miel, 1pqt, automne 2026
 - Mention « Reçu envoyé par courriel ».
   
+La confirmation est la page `/paiement/succes` (et non une popup) : « en attente de confirmation » tant que le webhook de Stripe n'est pas arrivé, puis « confirmée ».
+
 ![Popup de confirmation](maquettes/LMSQConfirmation.png)
 
 ### 11.6 États d'erreur et états vides
@@ -694,7 +702,7 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
 | État | Ce qui est affiché | Lien |
 |---|---|---|
 | Produit épuisé | Badge « Épuisé », sélecteur de quantité et bouton désactivés. | RM-01, RM-11, US-10 |
-| Carte refusée | Retour au récapitulatif, pop-up (fonds insuffisants, carte expirée…) et invitation à réessayer. | US-05 |
+| Carte refusée | Page de retour du paiement, avec le motif (fonds insuffisants, carte expirée…) et invitation à réessayer. | US-05 |
 | Paiement abandonné | Au retour sur le site : « Votre paiement n'a pas été finalisé. Le contenu de votre panier est réservé jusqu'à 15h20. » | RM-02, US-02 |
 | Code promo invalide | Un message est affiché sous le bouton "Appliquer" si le code promo est invalide, expiré, épuisé ou réservé aux Amis du Rûcher. | RM-06, RM-10, US-19 |
 | Adresse hors zone | « Seules les commandes locales sont acceptées, nous sommes désolés des inconvénients. » | RM-03, US-06, US-25 |

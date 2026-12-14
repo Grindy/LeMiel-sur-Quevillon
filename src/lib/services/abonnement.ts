@@ -8,20 +8,21 @@ import "server-only";
 import type { Utilisateur } from "@prisma/client";
 import {
   parametresSessionAbonnement,
-  PRIX_AMIS_EN_CENTS,
   refusAbonnement,
   tauxTaxesAbonnement,
 } from "@/lib/abonnement-checkout";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { adresseRetourPortail, MESSAGE_AUCUN_ABONNEMENT } from "@/lib/portail";
 import { clientStripeExistant, expirerSessionsAbonnementOuvertes, obtenirClientStripe } from "@/lib/services/client-stripe";
-import { ventesBrutesAnnee } from "@/lib/services/ventes";
+import { obtenirPlanAmis, taxesSurPlan } from "@/lib/services/plans";
 import { stripe } from "@/lib/stripe";
-import { anneeCivile, doitPercevoirTaxes } from "@/lib/taxes";
 
 export type ResultatSessionAbonnement = { ok: true; url: string } | { ok: false; message: string };
 
 export const MESSAGE_MODE_DEMO = "Ce compte n'existe pas dans la base de données (mode démo) : connectez-vous avec un vrai compte.";
+
+export const MESSAGE_PLAN_INDISPONIBLE = "L'abonnement n'est pas offert pour le moment.";
 
 // Crée la session d'abonnement et renvoie l'adresse de la page de paiement de Stripe, ou un refus si
 // le client est déjà abonné (UC-07, 1a). Lance une erreur si Stripe ou la configuration fait défaut.
@@ -38,8 +39,9 @@ export async function creerSessionAbonnement(params: {
 }): Promise<ResultatSessionAbonnement> {
   const { utilisateur, origine, maintenant = new Date() } = params;
 
-  const prixId = process.env.STRIPE_PRICE_AMIS;
-  if (!prixId) throw new Error("STRIPE_PRICE_AMIS est absente : lancez « npm run stripe:prix-amis ».");
+  // Prix lu dans la base, jamais reçu du navigateur (#181, #183)
+  const plan = await obtenirPlanAmis();
+  if (!plan) return { ok: false, message: MESSAGE_PLAN_INDISPONIBLE };
 
   return prisma.$transaction(
     async (tx) => {
@@ -73,18 +75,18 @@ export async function creerSessionAbonnement(params: {
       await expirerSessionsAbonnementOuvertes(clientStripeId);
 
       // 4. Taxes selon le seuil de 30 000 $ (RM-17), avec le prix mensuel comme montant de la vente
-      const percevoirTaxes = doitPercevoirTaxes({
-        ventesAnneeEnCents: await ventesBrutesAnnee(anneeCivile(maintenant)),
-        commandeEnCents: PRIX_AMIS_EN_CENTS,
-      });
+      const percevoirTaxes = await taxesSurPlan(plan, maintenant);
 
       // 5. Session de paiement
       const session = await stripe().checkout.sessions.create(
         parametresSessionAbonnement({
           clientStripeId,
-          prixId,
+          plan,
           utilisateurId: fiche.id,
-          tauxTaxes: tauxTaxesAbonnement(percevoirTaxes),
+          tauxTaxes: tauxTaxesAbonnement(percevoirTaxes, {
+            tps: env("STRIPE_TAXE_TPS"),
+            tvq: env("STRIPE_TAXE_TVQ"),
+          }),
           origine,
         }),
       );
@@ -109,7 +111,7 @@ export async function creerSessionPortail(params: {
 }): Promise<ResultatSessionAbonnement> {
   const { utilisateur, origine, pageRetour } = params;
 
-  const configuration = process.env.STRIPE_PORTAIL_CONFIG;
+  const configuration = env("STRIPE_PORTAIL_CONFIG");
   if (!configuration) throw new Error("STRIPE_PORTAIL_CONFIG est absente : lancez « npm run stripe:portail ».");
 
   const fiche = await prisma.utilisateur.findUnique({

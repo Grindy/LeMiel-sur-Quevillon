@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { validerCodePromo } from "@/lib/validation/code-promo";
 import {
   finDeJourneeQuebec,
   MESSAGE_CODE_EPUISE,
@@ -7,7 +8,6 @@ import {
   MESSAGE_CODE_RESERVE,
   normaliserCode,
   utilisationsDepassees,
-  validerCodePromo,
   verifierCodePromo,
   type CodeAVerifier,
 } from "@/lib/code-promo";

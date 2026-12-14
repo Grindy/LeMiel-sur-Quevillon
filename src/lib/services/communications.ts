@@ -6,7 +6,23 @@ import "server-only";
 import { estCodeProposable, estDestinataire } from "@/lib/communication";
 import { prisma } from "@/lib/prisma";
 
-export type DestinataireCommunication = { prenom: string; courriel: string };
+export type DestinataireCommunication = { id: string; prenom: string; courriel: string };
+
+// Id des utilisateurs qui ont déjà reçu ce contenu (#168, table EnvoiCommunication)
+export async function destinatairesDejaServis(empreinte: string): Promise<string[]> {
+  const envois = await prisma.envoiCommunication.findMany({ where: { empreinte }, select: { utilisateurId: true } });
+  return envois.map((envoi) => envoi.utilisateurId);
+}
+
+// Note les Amis qui ont reçu ce contenu, après chaque paquet accepté par Resend. skipDuplicates : deux
+// envois simultanés (double clic) ne se gênent pas.
+export async function noterEnvois(empreinte: string, utilisateurIds: string[]): Promise<void> {
+  if (utilisateurIds.length === 0) return;
+  await prisma.envoiCommunication.createMany({
+    data: utilisateurIds.map((utilisateurId) => ({ empreinte, utilisateurId })),
+    skipDuplicates: true,
+  });
+}
 
 // Amis du Rûcher valides (RM-06; abonnement annulé pour la fin de la période payée compris, RM-09)
 // qui acceptent les communications. La requête écarte déjà les statuts qui ne sont jamais valides;
@@ -19,6 +35,7 @@ export async function listerDestinataires(maintenant: Date = new Date()): Promis
       abonnement: { statut: { in: ["ACTIF", "EN_RETARD"] } },
     },
     select: {
+      id: true,
       prenom: true,
       courriel: true,
       anonymiseLe: true,
@@ -29,7 +46,7 @@ export async function listerDestinataires(maintenant: Date = new Date()): Promis
   });
   return candidats
     .filter((candidat) => estDestinataire(candidat, maintenant))
-    .map(({ prenom, courriel }) => ({ prenom, courriel }));
+    .map(({ id, prenom, courriel }) => ({ id, prenom, courriel }));
 }
 
 // Codes promo réservés aux Amis qu'on peut encore annoncer (actifs, pas expirés, pas épuisés)

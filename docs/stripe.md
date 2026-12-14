@@ -1,6 +1,6 @@
 # Configurer Stripe (mode test)
 
-Procédure pour qu'un membre de l'équipe fasse fonctionner les paiements, l'abonnement « Amis du Rûcher » et le portail client sur son poste. Tout se fait en **mode test** : aucune vraie carte, aucun vrai argent. Le code refuse une clé qui n'est pas une clé de test hors production (`src/lib/stripe.ts`).
+Procédure pour qu'un membre de l'équipe fasse fonctionner les paiements, l'abonnement « Amis du Rûcher » et le portail client sur son poste. Tout se fait en **mode test** : aucune vraie carte, aucun vrai argent. Le code refuse toute clé qui n'est pas une clé de test `sk_test_` (`src/lib/validation/env.ts`).
 
 Chaque compte Stripe de test a ses propres objets (prix, configuration du portail, secret de webhook). Si tu utilises ton propre compte, refais toutes les étapes; les scripts ne créent jamais de doublon et peuvent être relancés sans risque.
 
@@ -20,7 +20,7 @@ Puis remplacer chaque valeur d'exemple (`...`) par la vraie valeur, au fil des �
 |---|---|---|
 | 1. Clé secrète de test | (tableau de bord de Stripe) | `STRIPE_SECRET_KEY` |
 | 2. Vérifier la clé | `npm run stripe:essai` | — |
-| 3. Prix de l'abonnement | `npm run stripe:prix-amis` | `STRIPE_PRICE_AMIS` |
+| 3. Prix de l'abonnement | (rien à faire : lu dans la base) | — |
 | 3b. Taxes de l'abonnement | `npm run stripe:taxes` | `STRIPE_TAXE_TPS`, `STRIPE_TAXE_TVQ` |
 | 4. Portail client | `npm run stripe:portail` | `STRIPE_PORTAIL_CONFIG` |
 | 5. Webhooks en local | `npm run stripe:ecouter` | `STRIPE_WEBHOOK_SECRET` |
@@ -49,17 +49,7 @@ Lit le solde du compte, sans rien créer. Résultat attendu : « Stripe répond 
 
 ## 3. Prix de l'abonnement « Amis du Rûcher » (#75)
 
-```bash
-npm run stripe:prix-amis
-```
-
-Crée le produit « Amis du Rûcher » et son prix : 3,00 $ CAD par mois, avant taxes, sans essai. Copier la ligne affichée dans `.env` :
-
-```
-STRIPE_PRICE_AMIS=price_...
-```
-
-Relancer le script affiche « Le prix existe déjà » avec le même identifiant (le prix est retrouvé par sa `lookup_key`).
+Rien à créer dans Stripe depuis #183 : le prix (3,00 $ CAD par mois, avant taxes, sans essai) vient de la table `PlanAbonnement`, remplie par les migrations et par le seed, et il est envoyé à Stripe avec `price_data` au moment de l'abonnement. Une ancienne ligne `STRIPE_PRICE_AMIS` dans `.env` ou dans Vercel n'est plus lue et peut être supprimée.
 
 ## 3b. Taxes de l'abonnement (#78)
 
@@ -167,9 +157,19 @@ Sur la page de paiement de Stripe, utiliser une date d'expiration future, n'impo
 |---|---|
 | `4242 4242 4242 4242` | paiement accepté |
 | `4000 0000 0000 0002` | carte refusée |
+| `4000 0000 0000 9995` | carte refusée, fonds insuffisants |
 | `4000 0025 0000 3155` | demande une authentification 3-D Secure |
 
-Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur « Payer ma commande ». La page de Stripe doit afficher le même total que le récapitulatif. Retour sur `/panier?paiement=succes` (payé) ou `/panier?paiement=abandon` (flèche de retour de Stripe).
+Parcours d'achat (#59, #60) : se connecter, ajouter des produits, cliquer sur « Payer ma commande ». La page de Stripe doit afficher le même total que le récapitulatif. Retour sur `/paiement/succes` (« en attente de confirmation », puis « confirmée » à l'arrivée du webhook) ou `/paiement/annule` (flèche de retour de Stripe, avec l'heure de fin de la réservation).
+
+Expiration (RM-02, #173) : une session expire après 31 minutes. Pour ne pas attendre, avec `npm run dev` et `npm run stripe:ecouter` ouverts : cliquer sur « Payer ma commande », laisser la page de Stripe sans payer, puis :
+
+```bash
+npm run stripe:expirer                  # affiche les sessions ouvertes et leur commande
+npm run stripe:expirer -- cs_test_...   # expire la session choisie
+```
+
+Le webhook `checkout.session.expired` passe la commande à `ANNULEE` (visible dans `/compte`) et remet ses produits en stock.
 
 Taxes (RM-17) : elles ne s'appliquent qu'au-dessus de 30 000 $ de ventes dans l'année. Pour les voir, mettre `SEUIL_TAXES_CENTS=0` dans `.env` (et l'enlever après le test), avec un produit taxable dans le panier : TPS et TVQ apparaissent dans le récapitulatif et en lignes séparées chez Stripe.
 

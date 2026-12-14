@@ -1,5 +1,7 @@
 import "server-only";
 
+import { env } from "@/lib/env";
+
 // Photos des produits dans Vercel Blob (#45). Le fichier est validé avant (validerImage,
 // src/lib/produit.ts). Jeton : BLOB_READ_WRITE_TOKEN (ajouté par Vercel quand un store Blob est
 // lié au projet; à copier dans .env pour le développement).
@@ -11,7 +13,7 @@ const HOTE_BLOB = ".public.blob.vercel-storage.com";
 // Faux si aucun store Blob n'est configuré : l'action refuse alors la photo avec un message clair.
 export function stockageImagesConfigure(): boolean {
   return Boolean(
-    process.env.BLOB_READ_WRITE_TOKEN || (process.env.VERCEL_OIDC_TOKEN && process.env.BLOB_STORE_ID),
+    env("BLOB_READ_WRITE_TOKEN") || (env("VERCEL_OIDC_TOKEN") && env("BLOB_STORE_ID")),
   );
 }
 

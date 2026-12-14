@@ -64,9 +64,20 @@ describe("adressesRetourAbonnement", () => {
 describe("parametresSessionAbonnement", () => {
   const base = {
     clientStripeId: "cus_1",
-    prixId: "price_amis",
+    plan: { nom: "Amis du Rûcher", prixEnCents: 300 },
     utilisateurId: "u1",
     origine: "http://localhost:3000",
+  };
+
+  const ligne = {
+    quantity: 1,
+    price_data: {
+      currency: "cad",
+      unit_amount: 300,
+      recurring: { interval: "month" },
+      tax_behavior: "exclusive",
+      product_data: { name: "Amis du Rûcher" },
+    },
   };
 
   it("crée une session en mode abonnement liée au client et à l'utilisateur", () => {
@@ -80,11 +91,11 @@ describe("parametresSessionAbonnement", () => {
       locale: "fr-CA",
       success_url: "http://localhost:3000/amis-du-rucher?abonnement=succes&session_id={CHECKOUT_SESSION_ID}",
     });
-    expect(params.line_items).toEqual([{ price: "price_amis", quantity: 1 }]);
+    expect(params.line_items).toEqual([ligne]);
   });
 
   it("ajoute les taux de taxes à la ligne quand il y en a", () => {
     const params = parametresSessionAbonnement({ ...base, tauxTaxes: ["txr_tps", "txr_tvq"] });
-    expect(params.line_items).toEqual([{ price: "price_amis", quantity: 1, tax_rates: ["txr_tps", "txr_tvq"] }]);
+    expect(params.line_items).toEqual([{ ...ligne, tax_rates: ["txr_tps", "txr_tvq"] }]);
   });
 });

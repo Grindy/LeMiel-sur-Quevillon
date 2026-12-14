@@ -2,6 +2,7 @@ import type { CodePromo } from "@prisma/client";
 import Formulaire from "../components/Formulaire";
 import { basculerCodePromo, creerCodePromo } from "@/lib/actions/admin";
 import { formaterDate } from "@/lib/format";
+import ErreurChamp from "../components/ErreurChamp";
 
 // « Codes promo » de l'administration (US-19, #99) : liste des codes et création. Un code n'est
 // jamais supprimé (les commandes qui l'ont utilisé le gardent) : on le désactive.
@@ -65,18 +66,22 @@ export default function CodesPromo({ codes, maintenant }: { codes: CodePromo[]; 
           <label className="champ">
             Code
             <input name="code" autoComplete="off" autoCapitalize="characters" maxLength={30} required />
+            <ErreurChamp nom="code" />
           </label>
           <label className="champ">
             Rabais (%)
             <input name="pourcentage" type="number" min={1} max={100} step={1} required />
+            <ErreurChamp nom="pourcentage" />
           </label>
           <label className="champ">
             Expire à la fin du
             <input name="expireLe" type="date" required />
+            <ErreurChamp nom="expireLe" />
           </label>
           <label className="champ">
             Utilisations maximales (vide = illimité)
             <input name="utilisationsMax" type="number" min={1} step={1} />
+            <ErreurChamp nom="utilisationsMax" />
           </label>
         </div>
         <label className="case">

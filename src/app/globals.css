@@ -401,6 +401,17 @@ h2 {
   }
 }
 
+/* ---------- Tarif des Amis du Rûcher ---------- */
+
+.plan-prix {
+  font-size: 1.5em;
+}
+
+.plan-avantages {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
 /* ---------- Page Nos produits ---------- */
 
 .stock-oui {
@@ -568,6 +579,12 @@ h2 {
   transform: scale(1.2);
 }
 
+.btn-icone:disabled {
+  opacity: 0.5;
+  cursor: wait;
+  transform: none;
+}
+
 .btn-icone-supprimer {
   color: #c62828;
 }
@@ -631,6 +648,12 @@ h2 {
   gap: 0.75rem;
 }
 
+/* Contenu de Formulaire, désactivé pendant l'envoi : le fieldset n'a pas de boîte, les champs suivent
+   la mise en page du formulaire lui-même */
+.formulaire-contenu {
+  display: contents;
+}
+
 .formulaire-simple .btn-action {
   align-self: flex-end;
 }
@@ -658,6 +681,13 @@ h2 {
 .accueil-boite a:not([class]) {
   color: var(--color-brule);
   font-weight: bold;
+}
+
+/* Message de validation sous un champ (#174), dans son <label> */
+.erreur-champ {
+  color: #a11d1d;
+  font-size: 0.9em;
+  font-weight: normal;
 }
 
 /* Résultat d'une action (« Messages d'erreurs ici » des maquettes) */
@@ -1322,4 +1352,13 @@ h2 {
   border: 2px solid var(--color-encre);
   border-radius: 0.5rem;
   background-color: var(--color-miel);
+}
+
+/* Retours de Stripe : /paiement/succes et /paiement/annule (#182) */
+.retour-paiement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
 }

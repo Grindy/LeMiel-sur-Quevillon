@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { analyserSessionTerminee, type SessionTerminee } from "@/lib/paiement";
+import { analyserSessionTerminee, paiementConforme, type SessionTerminee } from "@/lib/paiement";
 
 const session = (modifs: Partial<SessionTerminee>): SessionTerminee => ({
   id: "cs_1",
   mode: "payment",
   payment_status: "paid",
+  currency: "cad",
+  amount_total: 2920,
   payment_intent: "pi_1",
   client_reference_id: "cmd_1",
   metadata: { commandeId: "cmd_1" },
@@ -18,6 +20,8 @@ describe("analyserSessionTerminee (#63)", () => {
       commandeId: "cmd_1",
       sessionId: "cs_1",
       paymentIntentId: "pi_1",
+      devise: "cad",
+      montantEnCents: 2920,
     });
   });
 
@@ -43,5 +47,20 @@ describe("analyserSessionTerminee (#63)", () => {
     expect(analyserSessionTerminee(session({ metadata: {}, client_reference_id: null }))).toEqual({
       type: "sans-commande",
     });
+  });
+});
+
+describe("paiementConforme (#172)", () => {
+  it("accepte le total exact en dollars canadiens", () => {
+    expect(paiementConforme({ devise: "cad", montantEnCents: 2920 }, 2920)).toBe(true);
+  });
+
+  it.each([
+    [{ devise: "cad", montantEnCents: 2919 }],
+    [{ devise: "cad", montantEnCents: 2921 }],
+    [{ devise: "usd", montantEnCents: 2920 }],
+    [{ devise: null, montantEnCents: null }],
+  ])("refuse %o", (paiement) => {
+    expect(paiementConforme(paiement, 2920)).toBe(false);
   });
 });

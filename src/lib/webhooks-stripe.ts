@@ -20,7 +20,7 @@ import { traiterAvecIdempotence, type ContexteEvenement, type Gestionnaire } fro
 import { utilisationsDepassees } from "@/lib/code-promo";
 import { envoyerCourriel } from "@/lib/courriel";
 import { genererRecuAbonnement } from "@/lib/courriels/recu-abonnement";
-import { analyserSessionTerminee } from "@/lib/paiement";
+import { analyserSessionTerminee, paiementConforme } from "@/lib/paiement";
 import { prisma } from "@/lib/prisma";
 import { analyserRemboursement } from "@/lib/remboursement";
 import { envoyerCourrielsCommande } from "@/lib/services/courriels-commande";
@@ -183,11 +183,6 @@ async function synchroniserAbonnement(
   // Appel à Stripe dans la transaction : traiterEvenementStripe lui donne un délai plus long que les
   // 5 s par défaut de Prisma (revue #157)
   const abonnement = await stripe().subscriptions.retrieve(abonnementId);
-  const donnees = donneesAbonnement(abonnement, process.env.STRIPE_PRICE_AMIS);
-  if (!donnees) {
-    console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
-    return null;
-  }
 
   // metadata.utilisateurId est placé par #78 (session et abonnement); sinon le client Stripe
   const selection = { id: true, prenom: true, courriel: true, anonymiseLe: true } as const;
@@ -207,8 +202,14 @@ async function synchroniserAbonnement(
   await tx.$queryRaw`SELECT id FROM "Utilisateur" WHERE id = ${utilisateur.id} FOR UPDATE`;
   const existant = await tx.abonnement.findUnique({
     where: { utilisateurId: utilisateur.id },
-    select: { stripeSubscriptionId: true, graceJusquA: true },
+    select: { stripeSubscriptionId: true, stripePriceId: true, graceJusquA: true },
   });
+  const prixConnu = existant?.stripeSubscriptionId === abonnement.id ? existant.stripePriceId : undefined;
+  const donnees = donneesAbonnement(abonnement, prixConnu);
+  if (!donnees) {
+    console.warn(`Webhook Stripe : abonnement ${abonnementId} au statut « ${abonnement.status} » non pris en charge.`);
+    return null;
+  }
   if (decisionEnregistrement(existant, donnees) === "ignorer") {
     console.warn(
       existant
@@ -244,6 +245,47 @@ async function traiterSessionExpiree(evenement: Stripe.Event, { tx }: ContexteEv
   await libererReservation(tx, commandeId);
 }
 
+// Remboursement complet d'une commande payée qu'on ne peut pas honorer (stock insuffisant après
+// annulation, ou montant ou devise non conforme, #172) : la commande passe à REMBOURSEE.
+// Appel à Stripe DANS la transaction : s'il échoue, rien n'est enregistré et Stripe renverra
+// l'événement; la clé d'idempotence empêche un 2e remboursement. charge.refunded (#88) ne changera
+// rien : la commande n'est pas PAYEE. remettreStock : une commande encore EN_ATTENTE est d'abord
+// annulée et son stock remis (libererReservation, sans effet si elle est déjà ANNULEE).
+// Renvoie false, sans rien écrire, si la session n'a pas de PaymentIntent.
+async function rembourserCommande(
+  tx: Prisma.TransactionClient,
+  commande: { id: string; numero: number },
+  sessionId: string,
+  paymentIntentId: string | null,
+  options: {
+    raison: "stock-insuffisant" | "montant-non-conforme";
+    remettreStock: boolean;
+    identifiants: { stripeCheckoutSessionId: string; stripePaymentIntentId: string | null };
+  },
+): Promise<boolean> {
+  if (!paymentIntentId) {
+    // Ne devrait pas arriver en mode payment. Lever une erreur ferait renvoyer l'événement sans
+    // fin : on le journalise pour un remboursement à la main dans Stripe (revue #152).
+    console.error(
+      `Webhook Stripe : commande n° ${commande.numero} à rembourser (${options.raison}), mais session ${sessionId} sans PaymentIntent : rembourser à la main dans Stripe.`,
+    );
+    return false;
+  }
+  try {
+    await stripe().refunds.create(
+      { payment_intent: paymentIntentId, metadata: { commandeId: commande.id, raison: options.raison } },
+      { idempotencyKey: `remboursement-${commande.id}` },
+    );
+  } catch (erreur) {
+    // Déjà remboursé (essai précédent dont l'écriture en BD a échoué, après les 24 h de la clé
+    // d'idempotence) : c'est le résultat voulu, on enregistre REMBOURSEE au lieu d'échouer en boucle
+    if ((erreur as { code?: string }).code !== "charge_already_refunded") throw erreur;
+  }
+  if (options.remettreStock) await libererReservation(tx, commande.id);
+  await tx.commande.update({ where: { id: commande.id }, data: { statut: "REMBOURSEE", ...options.identifiants } });
+  return true;
+}
+
 // Paiement d'une commande confirmé par Stripe (US-02, #63, RM-15 : seulement par ce webhook signé).
 // - Commande EN_ATTENTE : PAYEE, payeeLe = moment du paiement, identifiants Stripe enregistrés, panier
 //   du client vidé (et son code promo retiré, consommé par la commande). Le stock a déjà été retiré
@@ -271,7 +313,7 @@ async function traiterPaiementCommande(
   const { commandeId, sessionId, paymentIntentId } = analyse;
   const commande = await tx.commande.findUnique({
     where: { id: commandeId },
-    select: { id: true, numero: true, statut: true, utilisateurId: true, codePromoId: true },
+    select: { id: true, numero: true, statut: true, utilisateurId: true, codePromoId: true, totalEnCents: true },
   });
   if (!commande) {
     console.warn(`Webhook Stripe : commande ${commandeId} de la session ${sessionId} introuvable.`);
@@ -281,30 +323,32 @@ async function traiterPaiementCommande(
 
   const identifiants = { stripeCheckoutSessionId: sessionId, stripePaymentIntentId: paymentIntentId };
 
+  // Devise et montant vérifiés avant de marquer la commande payée (#172). Ne devrait pas arriver : la
+  // session est créée à partir de la commande. Le client a pourtant payé : il est remboursé
+  // automatiquement (revue #186) plutôt que de laisser l'argent prélevé sans commande. Une commande
+  // EN_ATTENTE est annulée et son stock remis; une commande ANNULEE l'a déjà été.
+  if (!paiementConforme(analyse, commande.totalEnCents)) {
+    const remboursee = await rembourserCommande(tx, commande, sessionId, paymentIntentId, {
+      raison: "montant-non-conforme",
+      remettreStock: true,
+      identifiants,
+    });
+    console.error(
+      `Webhook Stripe : session ${sessionId} payée ${analyse.montantEnCents} ${analyse.devise}, mais la commande n° ${commande.numero} vaut ${commande.totalEnCents} cad : commande NON marquée payée${remboursee ? ", client remboursé" : ""}.`,
+    );
+    return;
+  }
+
   if (commande.statut === "ANNULEE" && !(await reserverDeNouveau(tx, commande.id))) {
-    // Plus assez de stock : remboursement complet. Appel à Stripe DANS la transaction : s'il
-    // échoue, rien n'est enregistré et Stripe renverra l'événement; la clé d'idempotence empêche un
-    // 2e remboursement. charge.refunded (#88) ne changera rien : la commande n'est pas PAYEE.
-    if (!paymentIntentId) {
-      // Ne devrait pas arriver en mode payment. Lever une erreur ferait renvoyer l'événement sans
-      // fin : on le journalise pour un remboursement à la main dans Stripe (revue #152).
-      console.error(
-        `Webhook Stripe : commande n° ${commande.numero} payée après annulation, stock insuffisant, mais session ${sessionId} sans PaymentIntent : rembourser à la main dans Stripe.`,
-      );
-      return;
+    // Plus assez de stock : remboursement complet (RM-01)
+    const remboursee = await rembourserCommande(tx, commande, sessionId, paymentIntentId, {
+      raison: "stock-insuffisant",
+      remettreStock: false,
+      identifiants,
+    });
+    if (remboursee) {
+      console.warn(`Webhook Stripe : commande n° ${commande.numero} payée après annulation, stock insuffisant : remboursée.`);
     }
-    try {
-      await stripe().refunds.create(
-        { payment_intent: paymentIntentId, metadata: { commandeId: commande.id, raison: "stock-insuffisant" } },
-        { idempotencyKey: `remboursement-${commande.id}` },
-      );
-    } catch (erreur) {
-      // Déjà remboursé (essai précédent dont l'écriture en BD a échoué, après les 24 h de la clé
-      // d'idempotence) : c'est le résultat voulu, on enregistre REMBOURSEE au lieu d'échouer en boucle
-      if ((erreur as { code?: string }).code !== "charge_already_refunded") throw erreur;
-    }
-    await tx.commande.update({ where: { id: commande.id }, data: { statut: "REMBOURSEE", ...identifiants } });
-    console.warn(`Webhook Stripe : commande n° ${commande.numero} payée après annulation, stock insuffisant : remboursée.`);
     return;
   }
 

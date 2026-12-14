@@ -10,6 +10,7 @@ import "server-only";
 // message clair dans la console du serveur.
 
 import Stripe from "stripe";
+import { env } from "@/lib/env";
 
 // Version d'API fixée par le SDK installé (stripe 23.2.0). La garder identique à celle de
 // l'endpoint du webhook dans le tableau de bord de Stripe, sinon le contenu des événements diffère.
@@ -17,17 +18,10 @@ export const VERSION_API_STRIPE = "2026-11-18.endive";
 
 let client: Stripe | null = null;
 
-// Vérifie la clé : présente, et une clé de test hors production (jamais de vrais paiements en
-// développement). Exportée pour le script d'essai.
-export function verifierCleStripe(
-  cle: string | undefined = process.env.STRIPE_SECRET_KEY,
-  production: boolean = process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production",
-): string {
-  if (!cle) throw new Error("STRIPE_SECRET_KEY est absente : ajoutez la clé secrète de test de Stripe dans .env.");
-  if (!cle.startsWith("sk_test_") && !cle.startsWith("rk_test_") && !production) {
-    throw new Error("STRIPE_SECRET_KEY doit être une clé de TEST (sk_test_…) hors production.");
-  }
-  return cle;
+// Clé de test validée par src/lib/env.ts : une clé réelle (sk_live_) est toujours refusée (#171).
+// Exportée pour les scripts qui la passent à la Stripe CLI.
+export function verifierCleStripe(): string {
+  return env("STRIPE_SECRET_KEY");
 }
 
 export function stripe(): Stripe {

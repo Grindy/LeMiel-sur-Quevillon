@@ -4,7 +4,8 @@
 // - envoyerCommunication : formulaire de /admin. Bouton « M'envoyer un essai » (mode=essai) : le
 //   courriel part seulement à l'administrateur connecté. Bouton « Confirmer l'envoi » (mode=envoi,
 //   après la confirmation du formulaire) : un courriel à chaque Ami du Rûcher valide qui accepte
-//   les communications (envoi groupé de Resend, idempotent pendant 24 h).
+//   les communications (envoi groupé de Resend). Un même contenu n'est envoyé qu'une fois à chaque
+//   Ami (#168, table EnvoiCommunication).
 // - modifierPreferenceCommunications : case « Recevoir les communications » de /compte (Loi
 //   canadienne anti-pourriel : se désabonner sans annuler son abonnement).
 
@@ -13,22 +14,27 @@ import {
   MESSAGE_AUCUN_DESTINATAIRE,
   MESSAGE_CODE_INDISPONIBLE,
   MESSAGE_CONFIRMATION_REQUISE,
+  MESSAGE_DEJA_ENVOYEE,
+  destinatairesRestants,
   estCodeProposable,
   messageEnvoi,
-  validerCommunication,
 } from "@/lib/communication";
+import { empreinteCommunication } from "@/lib/cle-idempotence";
 import { envoyerCourriel, envoyerCourrielsGroupes, type Courriel } from "@/lib/courriel";
 import { genererCommunication, type CodeAnnonce, type ContenuCommunication } from "@/lib/courriels/communication";
 import { origineDuSite } from "@/lib/origine";
 import { prisma } from "@/lib/prisma";
-import { listerDestinataires } from "@/lib/services/communications";
+import { destinatairesDejaServis, listerDestinataires, noterEnvois } from "@/lib/services/communications";
 import { exigerAdministrateur, obtenirSession } from "@/lib/session";
-import type { EtatAction } from "./etat";
+import { caseACocher } from "@/lib/validation/commun";
+import { schemaModeCommunication, validerCommunication } from "@/lib/validation/communication";
+import { etatInvalide, type EtatAction } from "./etat";
 
 export async function envoyerCommunication(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const session = await exigerAdministrateur();
-  const mode = formData.get("mode");
-  if (mode !== "essai" && mode !== "envoi") return { ok: false, message: "Action inconnue." };
+  const saisieMode = schemaModeCommunication.safeParse(formData.get("mode"));
+  if (!saisieMode.success) return { ok: false, message: saisieMode.error.issues[0].message };
+  const mode = saisieMode.data;
   if (mode === "envoi" && formData.get("confirmation") !== "oui") {
     return { ok: false, message: MESSAGE_CONFIRMATION_REQUISE };
   }
@@ -38,7 +44,7 @@ export async function envoyerCommunication(_etat: EtatAction, formData: FormData
     message: formData.get("message"),
     codePromoId: formData.get("codePromoId"),
   });
-  if (!validation.ok) return validation;
+  if (!validation.ok) return etatInvalide(validation.erreurs, ["sujet", "message", "codePromoId"]);
   const { sujet, message, codePromoId } = validation.donnees;
 
   try {
@@ -66,9 +72,22 @@ export async function envoyerCommunication(_etat: EtatAction, formData: FormData
 
     const destinataires = await listerDestinataires(maintenant);
     if (destinataires.length === 0) return { ok: false, message: MESSAGE_AUCUN_DESTINATAIRE };
-    const { envoyes, refuses } = await envoyerCourrielsGroupes(destinataires.map(courrielPour), "communication-amis");
+
+    // Un même contenu n'est envoyé qu'une fois à chaque Ami (#168) : ceux qui l'ont déjà reçu (envoi
+    // précédent, ou essai interrompu par une erreur) sont retirés, quelle que soit leur place dans la
+    // liste. Pour un rappel, l'administrateur change le sujet.
+    const empreinte = empreinteCommunication(validation.donnees);
+    const restants = destinatairesRestants(destinataires, await destinatairesDejaServis(empreinte));
+    if (restants.length === 0) return { ok: false, message: MESSAGE_DEJA_ENVOYEE };
+
+    const { envoyes, refuses } = await envoyerCourrielsGroupes(
+      restants.map(courrielPour),
+      "communication-amis",
+      // Après chaque paquet, avant le suivant : une erreur plus loin ne fera pas renvoyer celui-ci
+      (positions) => noterEnvois(empreinte, positions.map((position) => restants[position].id)),
+    );
     // Réussite si au moins un Ami l'a reçue; les adresses refusées sont détaillées dans le message
-    return { ok: envoyes > 0, message: messageEnvoi(envoyes, refuses) };
+    return { ok: envoyes > 0, message: messageEnvoi(envoyes, refuses, destinataires.length - restants.length) };
   } catch (erreur) {
     console.error("Envoi d'une communication aux Amis du Rûcher impossible :", erreur);
     // Raison donnée par Resend (ex. domaine non vérifié : seule l'adresse du propriétaire du compte
@@ -79,7 +98,7 @@ export async function envoyerCommunication(_etat: EtatAction, formData: FormData
       message:
         mode === "essai"
           ? `L'essai n'a pas pu être envoyé.${detail}`
-          : `La communication n'a pas pu être envoyée.${detail} Après correction, renvoyez le même contenu : les courriels déjà partis ne seront pas renvoyés pendant 24 h.`,
+          : `La communication n'a pas pu être envoyée.${detail} Après correction, renvoyez le même contenu : les Amis qui l'ont déjà reçue ne la recevront pas une 2e fois.`,
     };
   }
 }
@@ -87,7 +106,9 @@ export async function envoyerCommunication(_etat: EtatAction, formData: FormData
 export async function modifierPreferenceCommunications(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const session = await obtenirSession();
   if (!session) return { ok: false, message: "Connectez-vous pour modifier vos préférences." };
-  const recoit = formData.get("recoitCommunications") === "on";
+  const saisie = caseACocher.safeParse(formData.get("recoitCommunications") ?? undefined);
+  if (!saisie.success) return { ok: false, message: "Choix invalide." };
+  const recoit = saisie.data;
 
   try {
     await prisma.utilisateur.update({

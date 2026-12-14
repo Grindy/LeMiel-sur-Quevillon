@@ -8,12 +8,12 @@
 import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { validerInfosPersonnelles } from "@/lib/infos-personnelles";
+import { validerInfosPersonnelles } from "@/lib/validation/infos-personnelles";
 import { prisma } from "@/lib/prisma";
 import { annulerAbonnementsStripe, mettreAJourClientStripe } from "@/lib/services/client-stripe";
 import { anonymiserUtilisateur, courrielPrincipal } from "@/lib/services/utilisateurs";
 import { obtenirSession } from "@/lib/session";
-import type { EtatAction } from "./etat";
+import { etatInvalide, type EtatAction } from "./etat";
 
 const NON_CONNECTE: EtatAction = {
   ok: false,
@@ -31,9 +31,7 @@ export async function modifierInfosPersonnelles(_etat: EtatAction, formData: For
   const { utilisateur } = session;
 
   const validation = validerInfosPersonnelles(formData);
-  if (!validation.succes) {
-    return { ok: false, message: Object.values(validation.erreurs).flat().join(" ") };
-  }
+  if (!validation.succes) return etatInvalide(validation.erreurs, ["prenom", "nom", "telephone"]);
   const { prenom, nom, telephone } = validation.infos;
 
   try {
