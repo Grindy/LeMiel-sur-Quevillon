@@ -19,11 +19,13 @@ Liste à cocher pour passer les paiements du **mode test** au **mode réel**, av
 - [ ] **Settings → Branding** : logo et couleurs (miel, ambre) pour la page de paiement, le portail et les courriels de Stripe.
 - [ ] Devise du compte : **CAD**.
 
+> **Depuis #171 (Laboratoires 2 et 3), le code refuse toute clé `sk_live_`, même en production** : l'énoncé exige le mode test seulement. Pour une vraie mise en production, modifier d'abord la règle de `STRIPE_SECRET_KEY` dans `src/lib/validation/env.ts`.
+
 ## 2. Clé secrète réelle
 
 - [ ] **Developers → API keys** (mode réel) : révéler la **Secret key** (`sk_live_…`). La garder dans un gestionnaire de mots de passe, pas dans un fichier.
 
-Le code accepte une clé réelle **seulement** si `NODE_ENV=production` **et** `VERCEL_ENV=production` (`src/lib/stripe.ts`), c'est-à-dire sur le déploiement de production de Vercel. Partout ailleurs (postes, déploiements de prévisualisation), il exige une clé de test : on ne peut pas débiter une vraie carte par erreur.
+Règle à remettre à ce moment-là : accepter une clé réelle **seulement** si `NODE_ENV=production` **et** `VERCEL_ENV=production`, c'est-à-dire sur le déploiement de production de Vercel. Partout ailleurs (postes, déploiements de prévisualisation), il exige une clé de test : on ne peut pas débiter une vraie carte par erreur.
 
 ## 3. Prix de l'abonnement et portail client en mode réel
 
