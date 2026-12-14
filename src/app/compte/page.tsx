@@ -33,7 +33,7 @@ export default async function Compte() {
 
   return (
     <div className="accueil">
-      <Banniere src="/images/compte.jpg" alt="Image d'apiculteurs autour de ruches" />
+      <Banniere src="/images/compte-banniere.jpg" alt="Image d'apiculteurs autour de ruches" />
 
       <div className="accueil-sections">
         <p className="texte-centre">

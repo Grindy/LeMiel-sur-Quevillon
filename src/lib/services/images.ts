@@ -28,7 +28,7 @@ export async function televerserImageProduit(image: File): Promise<string> {
   return url;
 }
 
-// Supprime une photo du store Blob. Ignore les images du dossier public/ (ex. « /produit-1.jpg »,
+// Supprime une photo du store Blob. Ignore les images du dossier public/ (ex. « /images/produit-1.jpg »,
 // celles du seed) et ne fait jamais échouer l'enregistrement du produit.
 export async function supprimerImageProduit(url: string | null): Promise<void> {
   if (!url || !estImageBlob(url)) return;

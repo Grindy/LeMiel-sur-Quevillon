@@ -37,7 +37,7 @@ export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) 
 
   return (
     <div className="accueil">
-      <Banniere src="/images/rucher.jpg" alt="Le rûcher au printemps" />
+      <Banniere src="/images/rucher-banniere.jpg" alt="Le rûcher au printemps" />
 
       <div className="accueil-sections">
         <section className="accueil-section">

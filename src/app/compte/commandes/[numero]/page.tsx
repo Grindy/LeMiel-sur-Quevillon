@@ -33,7 +33,7 @@ export default async function DetailCommande({ params }: DetailCommandeProps) {
 
   return (
     <div className="accueil">
-      <Banniere src="/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
+      <Banniere src="/images/abeilles-banniere.jpg" alt="Les abeilles de LeMiel-sur-Quévillon" />
 
       <div className="accueil-sections">
         <p>
