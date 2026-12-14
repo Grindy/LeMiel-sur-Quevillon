@@ -15,3 +15,23 @@ npm run stripe:ecouter     # webhooks en local → STRIPE_WEBHOOK_SECRET (laisse
 Copier chaque ligne `NOM=valeur` affichée dans `.env` (jamais dans `.env.example`), puis redémarrer `npm run dev`.
 
 Mise en production (compte Stripe officiel, Vercel) : **[docs/stripe-production.md](docs/stripe-production.md)**.
+
+## Essai de concurrence (aucune survente)
+
+`scripts/essai-concurrence.ts` lance 25 achats simultanés d'un produit qui n'a que 5 exemplaires. Chaque achat réserve le stock avec la même fonction que « Payer ma commande » (`reserverProduit`) : la condition `quantiteDisponible >= quantité` est dans l'instruction `UPDATE`. Les produits d'essai sont supprimés à la fin.
+
+```bash
+npm run essai:concurrence
+# ou : npx tsx --conditions=react-server scripts/essai-concurrence.ts
+```
+
+Sortie du 14 décembre 2026 (sans les lignes `prisma:query`, qui sont le journal SQL) :
+
+```
+OK    Dernier exemplaire, 2 clients simultanés : un seul achat (1 réussi(s), stock 0, EPUISE)
+Tentatives simultanées : 25 | stock de départ : 5 | ventes réussies : 5 | refusées : 20 | stock final : 0
+OK    5 exemplaires, 25 clients simultanés : 5 achats, aucune survente (5 réussi(s), stock 0)
+OK    Un produit manque : rien n'est réservé (transaction annulée) (achat refusé, stock de l'autre produit 5)
+4 produit(s) d'essai supprimé(s).
+Tous les essais de concurrence ont réussi.
+```
