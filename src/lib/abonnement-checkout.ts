@@ -49,7 +49,7 @@ export function refusAbonnement(params: {
 // seuil. Les paiements d'abonnement comptent toutefois dans les ventes de l'année (#111).
 export function tauxTaxesAbonnement(
   percevoirTaxes: boolean,
-  env: { tps?: string; tvq?: string } = { tps: process.env.STRIPE_TAXE_TPS, tvq: process.env.STRIPE_TAXE_TVQ },
+  env: { tps?: string; tvq?: string },
 ): string[] {
   if (!percevoirTaxes) return [];
   // Format vérifié aussi : une valeur d'exemple copiée telle quelle (« txr_ » ou « txr_... ») serait

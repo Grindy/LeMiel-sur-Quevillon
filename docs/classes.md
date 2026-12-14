@@ -245,6 +245,8 @@ classDiagram
 
 `EnvoiCommunication` note chaque communication aux Amis du Rûcher reçue (US-18, #168) : une ligne par Ami et par contenu (`empreinte` du sujet, du message et du code promo, unique avec l'utilisateur). Un même contenu n'est envoyé qu'une fois à chaque Ami, même si l'envoi est recommencé après une erreur.
 
+Contraintes CHECK de la base (migration `20261214190000_contraintes_check`) : `quantiteDisponible`, prix et montants ≥ 0, `quantite` ≥ 1, `pourcentage` de 1 à 100.
+
 `PaiementAbonnement` n'a pas de relation : c'est le registre des paiements d'abonnement reçus par le webhook `invoice.paid` (une ligne par facture Stripe), comptés dans les ventes de l'année du seuil de taxes (RM-17, #111), même après la suppression du compte.
 
 `EvenementWebhook` n'a pas de relation : c'est un registre des événements Stripe déjà traités (RM-14).

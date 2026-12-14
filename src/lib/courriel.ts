@@ -13,6 +13,7 @@ import "server-only";
 
 import { Resend } from "resend";
 import { cleIdempotenceContenu } from "@/lib/cle-idempotence";
+import { env } from "@/lib/env";
 import { enPaquets, positionsAcceptees, TAILLE_PAQUET, type CourrielRefuse } from "@/lib/communication";
 
 export const EXPEDITEUR_DEMO = "LeMiel-sur-Quévillon <onboarding@resend.dev>";
@@ -34,7 +35,7 @@ export type ResultatEnvoi = { mode: "envoye"; id: string } | { mode: "console" }
 let client: Resend | undefined;
 
 export async function envoyerCourriel(courriel: Courriel): Promise<ResultatEnvoi> {
-  const cle = process.env.RESEND_API_KEY;
+  const cle = env("RESEND_API_KEY");
 
   if (!cle) {
     if (process.env.NODE_ENV === "production") {
@@ -48,7 +49,7 @@ export async function envoyerCourriel(courriel: Courriel): Promise<ResultatEnvoi
 
   client ??= new Resend(cle);
   const contenu = {
-    from: process.env.COURRIEL_EXPEDITEUR || EXPEDITEUR_DEMO,
+    from: env("COURRIEL_EXPEDITEUR") || EXPEDITEUR_DEMO,
     to: courriel.a,
     subject: courriel.sujet,
     html: courriel.html,
@@ -85,7 +86,7 @@ export async function envoyerCourrielsGroupes(
   cle: string,
   apresPaquet?: (acceptes: number[]) => Promise<void>,
 ): Promise<ResultatEnvoiGroupe> {
-  const cleApi = process.env.RESEND_API_KEY;
+  const cleApi = env("RESEND_API_KEY");
   if (!cleApi) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY est manquante : impossible d'envoyer des courriels en production.");
@@ -101,7 +102,7 @@ export async function envoyerCourrielsGroupes(
   }
 
   client ??= new Resend(cleApi);
-  const expediteur = process.env.COURRIEL_EXPEDITEUR || EXPEDITEUR_DEMO;
+  const expediteur = env("COURRIEL_EXPEDITEUR") || EXPEDITEUR_DEMO;
   let envoyes = 0;
   const refuses: CourrielRefuse[] = [];
   for (const [i, paquet] of enPaquets(courriels).entries()) {
@@ -137,7 +138,7 @@ export async function envoyerCourrielsGroupes(
 
 // Adresse du bénévole livreur (US-07, #73)
 export function courrielLivraison(): string {
-  const adresse = process.env.COURRIEL_LIVRAISON;
+  const adresse = env("COURRIEL_LIVRAISON");
   if (!adresse) throw new Error("COURRIEL_LIVRAISON est manquante : adresse du bénévole livreur requise.");
   return adresse;
 }
