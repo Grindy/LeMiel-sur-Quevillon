@@ -661,7 +661,7 @@ Maquettes de moyenne fidélité du parcours d'achat. La page de paiement est hé
 ### 11.1 Abonnement Amis du Rûcher
 - Titre : « Explications du programme ».
 - Section détaillant l'offre: Supporter l'organisme, recevoir des nouvelles exclusives comme des offres promotionelles, des rabais, la possibilité de visiter le rûcher, être averti des prochaines arrivées de produits, tirages, etc...  3,00 $ par mois ; un bouton "Devenir un Ami du Rûcher" (connexion demandée si nécessaire).
-- Tarif lu dans la base : prix mensuel avant taxes, total avec taxes (3,45 $) et avantages inclus.
+- Tarif lu dans la base : prix mensuel calculé selon le seuil de RM-17 (3,45 $ taxes incluses au-dessus du seuil, 3,00 $ en dessous) et avantages inclus.
 - Mention : « Prélevé automatiquement chaque mois · Annulation en tout temps ».
 - Si le compte connecté a déjà un abonnement actif, le bouton affiche plutôt "Gérer mon abonnement".
 

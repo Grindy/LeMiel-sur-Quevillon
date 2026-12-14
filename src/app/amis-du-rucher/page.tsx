@@ -67,17 +67,19 @@ export default async function AmisDuRucher({ searchParams }: AmisDuRucherProps) 
             <div className="accueil-boite">
               <h3 className="titre-section">{plan.nom}</h3>
               <p>{plan.description}</p>
-              <p>
-                <strong className="plan-prix">{formaterPrix(tarif.prixEnCents)}</strong> par mois, avant taxes
-                <br />
-                Total avec taxes : <strong>{formaterPrix(tarif.totalEnCents)}</strong> par mois (TPS{" "}
-                {formaterPrix(tarif.tpsEnCents)}, TVQ {formaterPrix(tarif.tvqEnCents)})
-              </p>
-              {/* RM-17 : le montant annoncé doit être celui que Stripe prélèvera */}
-              {!percevoirTaxes && (
+              {/* RM-17 : le montant annoncé est celui que Stripe prélèvera, calculé selon le seuil de taxes */}
+              {percevoirTaxes ? (
                 <p>
-                  L&apos;organisme ne perçoit pas les taxes pour le moment : vous payez{" "}
-                  {formaterPrix(tarif.prixEnCents)} par mois.
+                  <strong className="plan-prix">{formaterPrix(tarif.totalEnCents)}</strong> par mois, taxes incluses
+                  <br />
+                  <span className="petit-texte">
+                    {formaterPrix(tarif.prixEnCents)} + TPS {formaterPrix(tarif.tpsEnCents)} + TVQ{" "}
+                    {formaterPrix(tarif.tvqEnCents)}
+                  </span>
+                </p>
+              ) : (
+                <p>
+                  <strong className="plan-prix">{formaterPrix(tarif.prixEnCents)}</strong> par mois
                 </p>
               )}
               <p>Ce que l&apos;abonnement inclut :</p>
