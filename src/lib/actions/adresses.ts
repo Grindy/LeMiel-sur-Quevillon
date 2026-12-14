@@ -2,15 +2,16 @@
 
 // Actions des adresses de livraison (US-25, #51). Chacune vérifie la session côté serveur et que
 // l'adresse appartient à l'utilisateur connecté (RM-08) : une server action peut être appelée
-// sans passer par la page. La validation et la normalisation viennent de src/lib/adresse.ts (RM-03).
+// sans passer par la page. La validation et la normalisation viennent de src/lib/validation/adresse.ts (RM-03).
 // Les commandes gardent leur copie de l'adresse (Commande.livraison*) : modifier ou supprimer une
 // adresse ne change pas les commandes passées (RM-07).
 
 import { revalidatePath } from "next/cache";
-import { adresseApresSuppression, validerAdresse } from "@/lib/adresse";
+import { adresseApresSuppression, validerAdresse } from "@/lib/validation/adresse";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/session";
-import type { EtatAction } from "./etat";
+import { identifiant } from "@/lib/validation/commun";
+import { etatInvalide, type EtatAction } from "./etat";
 
 const NON_CONNECTE: EtatAction = {
   ok: false,
@@ -23,15 +24,17 @@ const ERREUR_ENREGISTREMENT: EtatAction = {
   message: "L'adresse n'a pas pu être enregistrée. Veuillez réessayer.",
 };
 
-// Messages de validation regroupés pour la boîte de messages du formulaire
+// Champs de ChampsAdresse qui affichent leur erreur (ErreurChamp, #174)
+const CHAMPS_ADRESSE = ["prenom", "nom", "numeroCivique", "rue", "ville", "codePostal", "telephone"] as const;
+
 function messagesErreurs(erreurs: Partial<Record<string, string[]>>): EtatAction {
-  // Le message hors zone peut venir de la ville et du code postal : l'afficher une seule fois
-  return { ok: false, message: [...new Set(Object.values(erreurs).flat())].join(" ") };
+  return etatInvalide(erreurs, CHAMPS_ADRESSE);
 }
 
+// Identifiant caché du formulaire, validé (#174) : une valeur inventée donne « introuvable »
 function lireAdresseId(formData: FormData): string | null {
-  const valeur = formData.get("adresseId");
-  return typeof valeur === "string" && valeur !== "" ? valeur : null;
+  const resultat = identifiant.safeParse(formData.get("adresseId"));
+  return resultat.success ? resultat.data : null;
 }
 
 // « Mon compte » et le panier affichent les adresses à jour

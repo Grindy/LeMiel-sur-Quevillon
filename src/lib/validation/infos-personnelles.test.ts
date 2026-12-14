@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validerInfosPersonnelles } from "@/lib/infos-personnelles";
+import { validerInfosPersonnelles } from "@/lib/validation/infos-personnelles";
 
 const valides = { prenom: "Mammy", nom: "McBee", telephone: "819 555 0123" };
 

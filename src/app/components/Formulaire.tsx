@@ -5,6 +5,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import { unstable_rethrow } from "next/navigation";
 import type { EtatAction } from "@/lib/actions/etat";
 import BoiteMessages from "./BoiteMessages";
+import { FournisseurErreurs } from "./ErreurChamp";
 
 type Action = (etat: EtatAction, formData: FormData) => Promise<EtatAction>;
 
@@ -85,7 +86,8 @@ export default function Formulaire({
   return (
     <>
       <form ref={formulaire} action={actionSansJs} onSubmit={soumettre} className={className} aria-busy={enCours}>
-        {children}
+        {/* Erreurs de validation affichées sous chaque champ par ErreurChamp (#174) */}
+        <FournisseurErreurs erreurs={etat?.erreurs}>{children}</FournisseurErreurs>
       </form>
       <BoiteMessages etat={etat} />
     </>

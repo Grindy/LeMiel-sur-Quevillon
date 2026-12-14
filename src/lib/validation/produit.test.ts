@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dollarsEnCents, TAILLE_MAX_IMAGE, validerImage, validerProduit, type ModeProduit } from "@/lib/produit";
+import { dollarsEnCents, TAILLE_MAX_IMAGE, validerImage, validerProduit, type ModeProduit } from "@/lib/validation/produit";
 
 const maintenant = new Date("2026-12-05T12:00:00-05:00");
 

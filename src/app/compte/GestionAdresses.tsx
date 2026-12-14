@@ -8,6 +8,7 @@ import { definirAdresseParDefaut, modifierAdresse, supprimerAdresse } from "@/li
 import type { EtatAction } from "@/lib/actions/etat";
 import BoiteMessages from "../components/BoiteMessages";
 import ChampsAdresse from "../components/ChampsAdresse";
+import { FournisseurErreurs } from "../components/ErreurChamp";
 
 // « Vos adresses » : une card par adresse; l'étoile choisit l'adresse par défaut (US-25),
 // l'engrenage ouvre le formulaire de modification et le ✕ supprime l'adresse
@@ -129,7 +130,10 @@ export default function GestionAdresses({ adresses }: { adresses: Adresse[] }) {
             aria-busy={enCours}
           >
             <input type="hidden" name="adresseId" value={adresseModifiee.id} />
-            <ChampsAdresse adresse={adresseModifiee} />
+            {/* Erreurs de validation sous chaque champ (#174) */}
+            <FournisseurErreurs erreurs={etatAdresses?.erreurs}>
+              <ChampsAdresse adresse={adresseModifiee} />
+            </FournisseurErreurs>
             <div className="rangee-boutons">
               <button type="button" className="btn-action" onClick={() => setEnModification(null)}>
                 Annuler

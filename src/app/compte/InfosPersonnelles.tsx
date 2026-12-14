@@ -8,6 +8,7 @@ import { modifierInfosPersonnelles } from "@/lib/actions/compte";
 import type { EtatAction } from "@/lib/actions/etat";
 import BoiteMessages from "../components/BoiteMessages";
 import ModifierCourriel from "./ModifierCourriel";
+import ErreurChamp, { FournisseurErreurs } from "../components/ErreurChamp";
 
 type Infos = Pick<Utilisateur, "prenom" | "nom" | "courriel" | "telephone">;
 
@@ -67,26 +68,32 @@ export default function InfosPersonnelles({ infos }: { infos: Infos }) {
           <div className="bloc-formulaire">
             <h3 className="titre-section">Modifier mes informations :</h3>
             <form action={action} onSubmit={soumettre} className="bloc-ambre formulaire-simple" aria-busy={enCours}>
-              <div className="champs-grille">
-                <label className="champ">
-                  Prénom
-                  <input name="prenom" defaultValue={infos.prenom} autoComplete="given-name" required />
-                </label>
-                <label className="champ">
-                  Nom
-                  <input name="nom" defaultValue={infos.nom} autoComplete="family-name" required />
-                </label>
-                <label className="champ">
-                  Téléphone (facultatif)
-                  <input
-                    name="telephone"
-                    type="tel"
-                    defaultValue={infos.telephone ?? ""}
-                    autoComplete="tel"
-                    placeholder="819-555-0123"
-                  />
-                </label>
-              </div>
+              {/* Erreurs de validation sous chaque champ (#174) */}
+              <FournisseurErreurs erreurs={etat?.erreurs}>
+                <div className="champs-grille">
+                  <label className="champ">
+                    Prénom
+                    <input name="prenom" defaultValue={infos.prenom} autoComplete="given-name" required />
+                    <ErreurChamp nom="prenom" />
+                  </label>
+                  <label className="champ">
+                    Nom
+                    <input name="nom" defaultValue={infos.nom} autoComplete="family-name" required />
+                    <ErreurChamp nom="nom" />
+                  </label>
+                  <label className="champ">
+                    Téléphone (facultatif)
+                    <input
+                      name="telephone"
+                      type="tel"
+                      defaultValue={infos.telephone ?? ""}
+                      autoComplete="tel"
+                      placeholder="819-555-0123"
+                    />
+                    <ErreurChamp nom="telephone" />
+                  </label>
+                </div>
+              </FournisseurErreurs>
               <div className="rangee-boutons">
                 <button type="button" className="btn-action" onClick={() => setEnModification(false)}>
                   Annuler

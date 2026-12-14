@@ -62,18 +62,6 @@ export function utilisationsDepassees(code: Pick<CodePromo, "utilisations" | "ut
 
 // ─── Création d'un code par l'administrateur (#99) ──────────────────────────
 
-export type DonneesCodePromo = {
-  code: string;
-  pourcentage: number;
-  expireLe: Date;
-  utilisationsMax: number | null;
-  reserveAmis: boolean;
-};
-
-export type ResultatValidationCode =
-  | { ok: true; donnees: DonneesCodePromo }
-  | { ok: false; erreurs: Partial<Record<keyof DonneesCodePromo, string>> };
-
 // Date « AAAA-MM-JJ » du champ de type date : le code expire à la FIN de cette journée, heure du
 // Québec (23 h 59 min 59 s). Le décalage avec UTC change avec l'heure avancée (UTC−5 en hiver,
 // UTC−4 en été) : il est lu avec Intl pour le fuseau America/Toronto (même heure que
@@ -98,49 +86,4 @@ function decalageToronto(moment: Date): number {
       .formatToParts(moment)
       .find((p) => p.type === "timeZoneName")?.value ?? "GMT-5"; // ex. « GMT-4 »
   return -Number(/GMT([+-]\d+)/.exec(nom)?.[1] ?? -5) * 60;
-}
-
-export function validerCodePromo(
-  champs: {
-    code: unknown;
-    pourcentage: unknown;
-    expireLe: unknown;
-    utilisationsMax: unknown;
-    reserveAmis: unknown;
-  },
-  maintenant: Date = new Date(),
-): ResultatValidationCode {
-  const erreurs: Partial<Record<keyof DonneesCodePromo, string>> = {};
-
-  const code = normaliserCode(champs.code);
-  if (!code) erreurs.code = "Le code doit contenir de 3 à 30 lettres ou chiffres (tirets permis), sans espace.";
-
-  const pourcentage = Number(champs.pourcentage);
-  if (champs.pourcentage === "" || !Number.isInteger(pourcentage) || pourcentage < 1 || pourcentage > 100) {
-    erreurs.pourcentage = "Le rabais doit être un nombre entier de 1 à 100 %.";
-  }
-
-  const expireLe = typeof champs.expireLe === "string" ? finDeJourneeQuebec(champs.expireLe) : null;
-  if (!expireLe) erreurs.expireLe = "La date d'expiration est invalide.";
-  else if (expireLe <= maintenant) erreurs.expireLe = "La date d'expiration doit être dans le futur.";
-
-  let utilisationsMax: number | null = null;
-  if (typeof champs.utilisationsMax === "string" && champs.utilisationsMax.trim() !== "") {
-    utilisationsMax = Number(champs.utilisationsMax);
-    if (!Number.isInteger(utilisationsMax) || utilisationsMax < 1) {
-      erreurs.utilisationsMax = "Le nombre maximal d'utilisations doit être un entier positif (vide = illimité).";
-    }
-  }
-
-  if (Object.keys(erreurs).length > 0 || !code || !expireLe) return { ok: false, erreurs };
-  return {
-    ok: true,
-    donnees: {
-      code,
-      pourcentage,
-      expireLe,
-      utilisationsMax,
-      reserveAmis: champs.reserveAmis === "on" || champs.reserveAmis === true,
-    },
-  };
 }
