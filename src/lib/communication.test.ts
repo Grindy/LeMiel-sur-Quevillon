@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { validerCommunication } from "@/lib/validation/communication";
 import {
   destinatairesRestants,
   enPaquets,
@@ -9,7 +10,6 @@ import {
   positionsAcceptees,
   paragraphes,
   SUJET_MAX,
-  validerCommunication,
   type CandidatCommunication,
   type CodeProposable,
 } from "./communication";
@@ -28,8 +28,13 @@ describe("validerCommunication (US-18, #98)", () => {
   });
 
   it("garde le code promo choisi", () => {
+    const resultat = validerCommunication({ sujet: "Offre", message: "Texte", codePromoId: "cmj4n8k2p0000abcdxyz12345" });
+    expect(resultat.ok && resultat.donnees.codePromoId).toBe("cmj4n8k2p0000abcdxyz12345");
+  });
+
+  it("refuse un code promo qui n'est pas un identifiant", () => {
     const resultat = validerCommunication({ sujet: "Offre", message: "Texte", codePromoId: "code-1" });
-    expect(resultat.ok && resultat.donnees.codePromoId).toBe("code-1");
+    expect(resultat.ok || resultat.erreurs.codePromoId).toEqual(["Ce code promo est introuvable."]);
   });
 
   it("refuse un sujet ou un message vide", () => {

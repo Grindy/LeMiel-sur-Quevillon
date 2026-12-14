@@ -18,7 +18,6 @@ import {
   destinatairesRestants,
   estCodeProposable,
   messageEnvoi,
-  validerCommunication,
 } from "@/lib/communication";
 import { empreinteCommunication } from "@/lib/cle-idempotence";
 import { envoyerCourriel, envoyerCourrielsGroupes, type Courriel } from "@/lib/courriel";
@@ -27,12 +26,15 @@ import { origineDuSite } from "@/lib/origine";
 import { prisma } from "@/lib/prisma";
 import { destinatairesDejaServis, listerDestinataires, noterEnvois } from "@/lib/services/communications";
 import { exigerAdministrateur, obtenirSession } from "@/lib/session";
-import type { EtatAction } from "./etat";
+import { caseACocher } from "@/lib/validation/commun";
+import { schemaModeCommunication, validerCommunication } from "@/lib/validation/communication";
+import { etatInvalide, type EtatAction } from "./etat";
 
 export async function envoyerCommunication(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const session = await exigerAdministrateur();
-  const mode = formData.get("mode");
-  if (mode !== "essai" && mode !== "envoi") return { ok: false, message: "Action inconnue." };
+  const saisieMode = schemaModeCommunication.safeParse(formData.get("mode"));
+  if (!saisieMode.success) return { ok: false, message: saisieMode.error.issues[0].message };
+  const mode = saisieMode.data;
   if (mode === "envoi" && formData.get("confirmation") !== "oui") {
     return { ok: false, message: MESSAGE_CONFIRMATION_REQUISE };
   }
@@ -42,7 +44,7 @@ export async function envoyerCommunication(_etat: EtatAction, formData: FormData
     message: formData.get("message"),
     codePromoId: formData.get("codePromoId"),
   });
-  if (!validation.ok) return validation;
+  if (!validation.ok) return etatInvalide(validation.erreurs, ["sujet", "message", "codePromoId"]);
   const { sujet, message, codePromoId } = validation.donnees;
 
   try {
@@ -104,7 +106,9 @@ export async function envoyerCommunication(_etat: EtatAction, formData: FormData
 export async function modifierPreferenceCommunications(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const session = await obtenirSession();
   if (!session) return { ok: false, message: "Connectez-vous pour modifier vos préférences." };
-  const recoit = formData.get("recoitCommunications") === "on";
+  const saisie = caseACocher.safeParse(formData.get("recoitCommunications") ?? undefined);
+  if (!saisie.success) return { ok: false, message: "Choix invalide." };
+  const recoit = saisie.data;
 
   try {
     await prisma.utilisateur.update({

@@ -1,39 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  lireQuantite,
   MESSAGE_PRODUIT_INDISPONIBLE,
   MESSAGE_STOCK_DEPASSE,
-  QUANTITE_MAX_LIGNE,
   quantiteRestanteAAjouter,
   verifierQuantitePanier,
 } from "@/lib/panier";
-
-describe("lireQuantite", () => {
-  it.each([
-    ["1", 1, 1],
-    ["5", 1, 5],
-    [3, 1, 3],
-    [String(QUANTITE_MAX_LIGNE), 1, QUANTITE_MAX_LIGNE],
-    ["0", 0, 0],
-    [0, 0, 0],
-  ])("%s (min %i) → %i", (valeur, min, attendu) => {
-    expect(lireQuantite(valeur, min as 0 | 1)).toBe(attendu);
-  });
-
-  it.each([
-    ["0", 1],
-    [-1, 0],
-    ["1.5", 1],
-    ["abc", 1],
-    ["", 1],
-    [null, 1],
-    [undefined, 0],
-    [String(QUANTITE_MAX_LIGNE + 1), 1],
-    [Number.NaN, 0],
-  ])("%s (min %i) → refusé", (valeur, min) => {
-    expect(lireQuantite(valeur, min as 0 | 1)).toBeNull();
-  });
-});
 
 describe("verifierQuantitePanier (RM-11, #54)", () => {
   const enStock = (quantiteDisponible: number) => ({ statut: "EN_STOCK" as const, quantiteDisponible });

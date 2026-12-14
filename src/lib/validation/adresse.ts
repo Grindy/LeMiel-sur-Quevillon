@@ -48,7 +48,7 @@ export function normaliserTelephone(valeur: string): string | null {
 
 // Texte requis : espaces au début et à la fin retirés, espaces multiples réduits à un seul.
 // « feminin » accorde le message : « La rue est requise. »
-// Aussi utilisé par les informations personnelles (src/lib/infos-personnelles.ts, US-26).
+// Aussi utilisé par les informations personnelles (src/lib/validation/infos-personnelles.ts, US-26).
 export const texteRequis = (libelle: string, longueurMax: number, feminin = false) => {
   const requis = `${libelle} est ${feminin ? "requise" : "requis"}.`;
   return z
